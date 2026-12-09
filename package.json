@@ -1,0 +1,54 @@
+{
+  "name": "helios-3d",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Interactive 3D Solar System Atlas and offline-first educational PWA built with React, TypeScript, Tailwind CSS, and Babylon.js using verified NASA, JPL, and IAU data.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "solar-system",
+    "astronomy",
+    "3d",
+    "babylonjs",
+    "webgl",
+    "pwa",
+    "react",
+    "typescript",
+    "tailwindcss",
+    "vite",
+    "education",
+    "nasa"
+  ],
+  "engines": {
+    "node": ">=20.19.0",
+    "npm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --port=4173",
+    "clean": "rm -rf dist dev-dist",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/utils/*.test.ts",
+    "check": "npm run lint && npm test && npm run build"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.39.0",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

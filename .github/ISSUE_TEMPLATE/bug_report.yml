@@ -1,0 +1,56 @@
+name: Bug Report / Segnalazione Bug
+description: Report a visual, 3D rendering, interaction, or scientific data issue
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! You can write in **English** or **Italiano**.
+        Please do **not** report security vulnerabilities here — see `SECURITY.md`.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description / Descrizione
+      description: Clearly describe what went wrong and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce / Passaggi per riprodurre
+      placeholder: |
+        1. Open Helios 3D
+        2. Select body / switch scale mode...
+        3. Zoom or rotate...
+    validations:
+      required: true
+
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device / Dispositivo
+      options:
+        - Desktop (Windows / macOS / Linux)
+        - Chromebook / Classroom LIM
+        - Smartphone (iOS)
+        - Smartphone (Android)
+        - Tablet (iPad / Android)
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & Version
+      placeholder: e.g., Chrome 134, Safari 18, Firefox 136
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or Console Errors (Optional)
+      description: Paste any helpful screenshots or WebGL console output.

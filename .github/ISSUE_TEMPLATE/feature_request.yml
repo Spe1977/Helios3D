@@ -1,0 +1,31 @@
+name: Feature Request / Proposta Funzionalità
+description: Suggest a new celestial body, educational feature, or UI/UX improvement
+title: '[Feature]: '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea for **Helios 3D**? Write in **English** or **Italiano**.
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary / Sintesi
+      description: Describe the feature or improvement you would like to see.
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Educational or User Value / Utilità
+      description: Why would this help students, teachers, or astronomy explorers?
+    validations:
+      required: true
+
+  - type: textarea
+    id: sources
+    attributes:
+      label: Scientific Sources (if applicable) / Fonti scientifiche
+      description: Link NASA, JPL, ESA, or IAU references for any new astronomical data.

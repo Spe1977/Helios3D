@@ -1,0 +1,6 @@
+{
+  "name": "Helios 3D",
+  "description": "Modello interattivo 3D realistico e PWA didattica del Sistema Solare con dati verificati NASA, JPL e IAU.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
