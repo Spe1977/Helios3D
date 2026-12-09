@@ -11,7 +11,7 @@ Thank you for your interest in improving **Helios 3D**! Both English and Italian
    ```bash
    git checkout -b feat/your-feature-name
    ```
-2. **Install dependencies** using Node.js 22 LTS (`nvm use`):
+2. **Install dependencies** using Node.js 24 LTS (`nvm use`):
    ```bash
    npm install
    ```
@@ -36,7 +36,7 @@ Thank you for your interest in improving **Helios 3D**! Both English and Italian
    ```bash
    git checkout -b feat/nome-funzionalita
    ```
-2. **Installa le dipendenze** con Node.js 22 LTS (`nvm use`):
+2. **Installa le dipendenze** con Node.js 24 LTS (`nvm use`):
    ```bash
    npm install
    ```

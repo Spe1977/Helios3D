@@ -83,7 +83,7 @@
 ## Avvio Locale
 
 ### Prerequisiti
-- **Node.js** `>= 20.19.0` (consigliato Node 22 LTS — vedi `.nvmrc`)
+- **Node.js** `>= 24.0.0` (Node 24 LTS / Node 26 LTS — vedi `.nvmrc`, allineato a Cloudflare Workers Builds)
 - **npm** `>= 10.0.0`
 
 ### Installazione e sviluppo

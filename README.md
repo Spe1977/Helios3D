@@ -83,7 +83,7 @@
 ## Getting Started
 
 ### Prerequisites
-- **Node.js** `>= 20.19.0` (Node 22 LTS recommended — see `.nvmrc`)
+- **Node.js** `>= 24.0.0` (Node 24 LTS / Node 26 LTS — see `.nvmrc`, matching Cloudflare Workers Builds)
 - **npm** `>= 10.0.0`
 
 ### Installation & Local Development
