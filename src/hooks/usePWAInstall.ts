@@ -18,7 +18,11 @@ export function usePWAInstall() {
     setIsInstalled(isStandalone);
 
     const ua = window.navigator.userAgent.toLowerCase();
-    setIsIOS(/iphone|ipad|ipod/.test(ua));
+    const isModernIpad =
+      ua.includes('macintosh') &&
+      typeof navigator !== 'undefined' &&
+      navigator.maxTouchPoints > 1;
+    setIsIOS(/iphone|ipad|ipod/.test(ua) || isModernIpad);
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -40,15 +44,22 @@ export function usePWAInstall() {
   }, []);
 
   const install = async (): Promise<boolean> => {
-    if (!deferredPrompt) return false;
-    await deferredPrompt.prompt();
-    const {outcome} = await deferredPrompt.userChoice;
-    if (outcome === 'accepted') {
-      setIsInstalled(true);
+    const promptEvent = deferredPrompt;
+    if (!promptEvent) return false;
+    try {
+      await promptEvent.prompt();
+      const {outcome} = await promptEvent.userChoice;
+      if (outcome === 'accepted') {
+        setIsInstalled(true);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      // A BeforeInstallPromptEvent can only be prompted once per browser spec
       setDeferredPrompt(null);
-      return true;
     }
-    return false;
   };
 
   return {

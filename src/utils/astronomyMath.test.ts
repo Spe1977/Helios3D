@@ -306,6 +306,11 @@ test('Formatting, Localization Parity & Storage Resilience', () => {
   assert.equal(formatLightTime(499, 'it'), '8 min 19 s');
   assert.equal(formatLightTime(5 * 3600 + 28 * 60, 'it'), '5 h 28 min');
   assert.equal(formatLightTime(Number.NaN, 'it'), '0 s');
+  // Boundary carry-over: never emit "1 min 60 s" or "1 h 60 min"
+  assert.equal(formatLightTime(119.7, 'it'), '2 min 0 s');
+  assert.equal(formatLightTime(119.7, 'en'), '2 min 0 s');
+  assert.equal(formatLightTime(7190, 'it'), '2 h 0 min');
+  assert.equal(formatLightTime(7190, 'en'), '2h 0m');
 
   // Simulation date advances forward & backward cleanly
   const epoch = formatSimulationDate(0, 'it');
@@ -336,6 +341,39 @@ test('Formatting, Localization Parity & Storage Resilience', () => {
   // Storage helpers degrade safely in non-browser Node runtime without throwing
   assert.equal(loadStoredValue('missing_key', 'fallback'), 'fallback');
   assert.doesNotThrow(() => saveStoredValue('test_key', {ok: true}));
+
+  // Runtime type validation rejects corrupted or mistyped localStorage payloads
+  const store = new Map<string, string>([
+    ['corrupt_json', '{not-json'],
+    ['wrong_lang', JSON.stringify('fr')],
+    ['valid_lang', JSON.stringify('en')],
+    ['negative_score', JSON.stringify(-5)],
+  ]);
+  const prevWindow = (globalThis as Record<string, unknown>).window;
+  (globalThis as Record<string, unknown>).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+    },
+  };
+  try {
+    const isLang = (v: unknown): v is 'it' | 'en' => v === 'it' || v === 'en';
+    const isNonNegInt = (v: unknown): v is number =>
+      typeof v === 'number' && Number.isInteger(v) && v >= 0;
+
+    assert.equal(loadStoredValue('corrupt_json', 'it', isLang), 'it');
+    assert.equal(loadStoredValue('wrong_lang', 'it', isLang), 'it');
+    assert.equal(loadStoredValue('valid_lang', 'it', isLang), 'en');
+    assert.equal(loadStoredValue('negative_score', 0, isNonNegInt), 0);
+  } finally {
+    if (prevWindow === undefined) {
+      delete (globalThis as Record<string, unknown>).window;
+    } else {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  }
 });
 
 test('Moon Visual Cadence — keeps all 12 moons serene, watchable and clickable while preserving orbital order & retrograde sign', () => {

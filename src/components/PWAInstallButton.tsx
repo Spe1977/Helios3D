@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {Download, X} from 'lucide-react';
 import type {Dictionary} from '../data/i18n';
 import {usePWAInstall} from '../hooks/usePWAInstall';
@@ -11,6 +11,17 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({dict}) => {
   const {isInstallable, isInstalled, isIOS, install} = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
+  useEffect(() => {
+    if (!showIOSGuide) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowIOSGuide(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showIOSGuide]);
+
   if (isInstalled) {
     return null;
   }
@@ -20,10 +31,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({dict}) => {
       <button
         type="button"
         onClick={() => void install()}
-        className="flex min-h-9 items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
+        aria-label={dict.installApp}
+        title={dict.installApp}
+        className="flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-lg bg-amber-500 text-xs font-semibold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
       >
-        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-        <span>{dict.installApp}</span>
+        <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">{dict.installApp}</span>
       </button>
     );
   }
@@ -34,10 +47,12 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({dict}) => {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 px-3 py-1.5 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
+          aria-label={dict.installIos}
+          title={dict.installIos}
+          className="flex h-9 w-9 sm:w-auto sm:px-3 items-center justify-center gap-1.5 rounded-lg border border-amber-400/50 bg-amber-500/15 text-xs font-semibold text-amber-200 hover:bg-amber-500/25 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
         >
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>{dict.installIos}</span>
+          <Download className="h-4 w-4 sm:h-3.5 sm:w-3.5" aria-hidden="true" />
+          <span className="hidden sm:inline">{dict.installIos}</span>
         </button>
 
         {showIOSGuide && (
@@ -45,9 +60,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({dict}) => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ios-install-title"
+            onClick={() => setShowIOSGuide(false)}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
           >
-            <div className="w-full max-w-sm rounded-xl border border-slate-700 bg-[#0B101C] p-5 text-slate-100">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm rounded-xl border border-slate-700 bg-[#0B101C] p-5 text-slate-100"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h3 id="ios-install-title" className="font-display text-base font-bold">
                   {dict.iosGuideTitle}

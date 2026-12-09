@@ -751,7 +751,7 @@ export class SolarSystemSceneController {
   private buildOrbitLines(): void {
     for (const entry of this.entries.values()) {
       if (entry.orbitLine) {
-        entry.orbitLine.dispose();
+        entry.orbitLine.dispose(false, true);
         entry.orbitLine = undefined;
       }
       const {body} = entry;
@@ -852,8 +852,8 @@ export class SolarSystemSceneController {
   }
 
   private buildAsteroidAndKuiperBelts(): void {
-    this.asteroidBeltMesh?.dispose();
-    this.kuiperBeltMesh?.dispose();
+    this.asteroidBeltMesh?.dispose(false, true);
+    this.kuiperBeltMesh?.dispose(false, true);
 
     const scaleMode = this.config.scaleMode;
     const marsOrbit = getVisualOrbitRadius(BODY_BY_ID.get('mars')!, scaleMode);
@@ -951,7 +951,7 @@ export class SolarSystemSceneController {
   }
 
   private buildHabitableZone(): void {
-    this.habitableZoneMesh?.dispose();
+    this.habitableZoneMesh?.dispose(false, true);
     const earth = BODY_BY_ID.get('earth')!;
     const earthOrbit = getVisualOrbitRadius(earth, this.config.scaleMode);
     const innerR = earthOrbit * 0.86;
@@ -1422,8 +1422,12 @@ export class SolarSystemSceneController {
       const {body} = entry;
 
       // Smoothly transition body visual radius when switching Exploration <-> True Scale
-      if (Math.abs(entry.currentRadius - entry.targetRadius) > 0.002) {
-        entry.currentRadius += (entry.targetRadius - entry.currentRadius) * scaleLerp;
+      const radiusDelta = Math.abs(entry.currentRadius - entry.targetRadius);
+      if (radiusDelta > 0) {
+        entry.currentRadius =
+          radiusDelta <= 0.002
+            ? entry.targetRadius
+            : entry.currentRadius + (entry.targetRadius - entry.currentRadius) * scaleLerp;
         this.applyMeshScale(entry.mesh, body, entry.currentRadius);
         if (entry.cloudMesh) {
           entry.cloudMesh.scaling.set(entry.currentRadius, entry.currentRadius, entry.currentRadius);

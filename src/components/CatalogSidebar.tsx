@@ -83,7 +83,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
       <aside
         aria-label={dict.catalogTitle}
         data-testid="catalog-sidebar"
-        className={`observatory-surface fixed left-2 right-2 top-[60px] bottom-[68px] z-30 flex flex-col rounded-xl
+        className={`observatory-surface fixed left-2 right-2 top-[60px] bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 flex flex-col overflow-hidden rounded-xl
           md:right-auto md:left-3.5 md:top-[68px] md:bottom-[86px] md:z-20 ${
             isLimMode ? 'md:w-80' : 'md:w-[292px]'
           }`}
@@ -129,14 +129,14 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                 type="button"
                 onClick={() => onChangeSearch('')}
                 aria-label={dict.close}
-                className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:text-slate-100"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-slate-100"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1" role="tablist" aria-label={dict.catalogTitle}>
+          <div className="flex flex-wrap gap-1.5 sm:gap-1" role="tablist" aria-label={dict.catalogTitle}>
             {FILTER_ORDER.map((cat) => {
               const active = filter === cat;
               return (
@@ -146,7 +146,7 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onChangeFilter(cat)}
-                  className={`rounded-md px-2.5 py-1.5 text-[11px] font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                  className={`min-h-9 sm:min-h-7 rounded-md px-2.5 py-1.5 text-[11px] font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
                     active
                       ? 'bg-sky-500/20 text-sky-200 ring-1 ring-sky-400/50'
                       : 'bg-[#0F1626] text-slate-400 hover:bg-[#162036] hover:text-slate-200'
@@ -164,7 +164,25 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
           className="observatory-scroll flex-1 overflow-y-auto p-2 space-y-0.5"
           onMouseLeave={() => onHoverBody(null)}
         >
-          {bodies.map((body) => {
+          {bodies.length === 0 ? (
+            <div
+              data-testid="catalog-empty-state"
+              className="flex flex-col items-center justify-center px-4 py-10 text-center"
+            >
+              <p className="text-xs font-medium text-slate-300">{dict.emptySearchTitle}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeSearch('');
+                  onChangeFilter('all');
+                }}
+                className="mt-3 rounded-lg border border-slate-700 bg-[#131B2E] px-3 py-1.5 text-xs font-medium text-sky-300 hover:border-sky-400/60 hover:text-sky-200 observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
+              >
+                {dict.emptySearchReset}
+              </button>
+            </div>
+          ) : (
+            bodies.map((body) => {
             const isSelected = selectedBodyId === body.id;
             const isHovered = hoveredBodyId === body.id;
             const isMoon = body.category === 'moon' && filter === 'all' && !searchQuery;
@@ -228,7 +246,8 @@ export const CatalogSidebar: React.FC<CatalogSidebarProps> = ({
                 </div>
               </button>
             );
-          })}
+          })
+          )}
         </div>
       </aside>
     </>

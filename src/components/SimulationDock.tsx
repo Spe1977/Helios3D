@@ -106,7 +106,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
       role="region"
       aria-label={dict.speedLabel}
       data-testid="simulation-dock"
-      className="observatory-surface fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-2 right-2 sm:bottom-3.5 sm:left-3.5 sm:right-3.5 z-20 mx-auto flex max-w-[1220px] flex-nowrap items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 sm:gap-3 sm:px-3.5 sm:py-2"
+      className="observatory-surface fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-2 right-2 sm:bottom-3.5 sm:left-3.5 sm:right-3.5 z-[26] mx-auto flex max-w-[1220px] flex-nowrap items-center justify-between gap-1.5 rounded-xl px-2 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2"
     >
       {/* Time Controls + Live Astronomical Date */}
       <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink">
@@ -183,7 +183,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
           type="button"
           onClick={() => onChangeScale('exploration')}
           aria-pressed={scaleMode === 'exploration'}
-          className={`rounded-md px-2.5 py-1.5 text-xs font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
+          className={`min-h-8 rounded-md px-2.5 py-1.5 text-xs font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
             scaleMode === 'exploration'
               ? 'bg-sky-500/22 text-sky-200 ring-1 ring-sky-400/35'
               : 'text-slate-400 hover:text-slate-100'
@@ -195,7 +195,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
           type="button"
           onClick={() => onChangeScale('proportional')}
           aria-pressed={scaleMode === 'proportional'}
-          className={`rounded-md px-2.5 py-1.5 text-xs font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
+          className={`min-h-8 rounded-md px-2.5 py-1.5 text-xs font-medium observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
             scaleMode === 'proportional'
               ? 'bg-amber-500/22 text-amber-200 ring-1 ring-amber-400/35'
               : 'text-slate-400 hover:text-slate-100'
@@ -284,7 +284,8 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
             <div
               role="dialog"
               aria-label={dict.controlsTitle}
-              className="observatory-surface fixed bottom-[68px] left-2 right-2 sm:absolute sm:bottom-12 sm:left-auto sm:right-0 sm:w-76 z-30 rounded-xl p-3.5 text-slate-100 space-y-3.5"
+              data-testid="mobile-controls-popover"
+              className="observatory-scroll fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-2 right-2 max-h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] overflow-y-auto sm:absolute sm:bottom-12 sm:left-auto sm:right-0 sm:w-76 z-30 rounded-xl border border-slate-700/75 bg-[#090E1A]/98 p-3.5 text-slate-100 shadow-2xl backdrop-blur-xl space-y-3.5"
             >
               {/* Mobile Speed + Quick Presets + Reverse Time */}
               <div className="space-y-2 md:hidden">
@@ -299,7 +300,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
                       type="button"
                       onClick={onToggleDirection}
                       aria-label={timeDirection === 1 ? dict.reverseTime : dict.forwardTime}
-                      className={`sm:hidden flex h-8 items-center gap-1 rounded-md border px-2 text-[11px] font-medium ${
+                      className={`sm:hidden flex h-9 min-w-9 items-center justify-center gap-1 rounded-md border px-2 text-[11px] font-medium ${
                         timeDirection === -1
                           ? 'border-amber-400/60 bg-amber-500/20 text-amber-300'
                           : 'border-slate-700 bg-[#0F1626] text-slate-200'
@@ -331,7 +332,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
                         key={preset}
                         type="button"
                         onClick={() => onChangeSpeed(preset)}
-                        className={`min-h-8 rounded-md font-mono text-[11px] tabular-nums observatory-transition ${
+                        className={`min-h-9 rounded-md font-mono text-[11px] tabular-nums observatory-transition ${
                           active
                             ? 'bg-sky-500/22 text-sky-200 ring-1 ring-sky-400/45'
                             : 'bg-[#0F1626] text-slate-400 hover:text-slate-100'
@@ -416,10 +417,10 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
           onClick={onResetView}
           aria-label={dict.resetView}
           title={dict.resetView}
-          className="flex h-10 w-10 sm:h-9 sm:w-auto sm:px-2.5 items-center justify-center gap-1.5 rounded-lg border border-slate-700/60 bg-[#0F1626] text-xs font-medium text-slate-200 hover:border-sky-400/60 hover:text-white active:scale-95 observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
+          className="flex h-10 w-10 sm:h-9 sm:w-9 md:w-auto md:px-2.5 items-center justify-center gap-1.5 rounded-lg border border-slate-700/60 bg-[#0F1626] text-xs font-medium text-slate-200 hover:border-sky-400/60 hover:text-white active:scale-95 observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
         >
           <RotateCcw className="h-4 w-4 sm:h-3.5 sm:w-3.5 text-sky-400" aria-hidden="true" />
-          <span className="hidden sm:inline">{dict.resetView}</span>
+          <span className="hidden md:inline">{dict.resetView}</span>
         </button>
 
         {/* Desktop Cinema / Zen Mode Collapse Toggle */}

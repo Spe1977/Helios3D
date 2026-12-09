@@ -31,7 +31,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   return (
     <header
-      className={`relative z-30 flex h-13 sm:h-14 w-full shrink-0 items-center justify-between gap-2 border-b border-slate-700/35 bg-[#070B14]/96 px-3 sm:gap-5 sm:px-5 lg:gap-8 lg:px-6 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] observatory-transition ${
+      className={`relative z-30 flex h-13 sm:h-14 w-full shrink-0 items-center justify-between gap-1.5 border-b border-slate-700/35 bg-[#070B14]/96 px-2.5 sm:gap-5 sm:px-5 lg:gap-8 lg:px-6 shadow-[inset_0_-1px_0_rgba(255,255,255,0.03)] observatory-transition ${
         isZenMode ? '-translate-y-full opacity-0 pointer-events-none absolute top-0 left-0 right-0' : 'translate-y-0 opacity-100'
       }`}
     >
@@ -39,11 +39,11 @@ export const TopBar: React.FC<TopBarProps> = ({
       <button
         type="button"
         onClick={onResetSystem}
-        className="group flex min-h-10 items-center gap-2.5 font-display text-sm sm:text-[17px] font-bold tracking-tight text-slate-100 hover:text-amber-300 observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 rounded-md"
+        className="group flex min-h-10 items-center gap-1.5 sm:gap-2.5 font-display text-[13px] min-[390px]:text-sm sm:text-[17px] font-bold tracking-tight text-slate-100 hover:text-amber-300 observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 rounded-md"
       >
         <svg
           viewBox="0 0 24 24"
-          className="h-5 w-5 shrink-0 text-amber-400 group-hover:text-amber-300 transition-colors"
+          className="h-4.5 w-4.5 sm:h-5 sm:w-5 shrink-0 text-amber-400 group-hover:text-amber-300 transition-colors"
           fill="none"
           aria-hidden="true"
         >
@@ -66,12 +66,12 @@ export const TopBar: React.FC<TopBarProps> = ({
       {/* Zone 2: Clean single-line navigation links */}
       <nav
         aria-label="Primary navigation"
-        className="flex items-center gap-3 sm:gap-7 min-w-0"
+        className="flex items-center gap-2 min-[390px]:gap-3 sm:gap-7 min-w-0"
       >
         <button
           type="button"
           onClick={() => onSelectMode('explore')}
-          className={`relative flex h-13 sm:h-14 items-center text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
+          className={`relative flex h-13 sm:h-14 items-center px-0.5 text-[11px] min-[390px]:text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
             workspaceMode === 'explore'
               ? 'text-slate-50'
               : 'text-slate-400 hover:text-slate-100'
@@ -89,7 +89,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectMode('compare')}
-          className={`relative flex h-13 sm:h-14 items-center text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
+          className={`relative flex h-13 sm:h-14 items-center px-0.5 text-[11px] min-[390px]:text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
             workspaceMode === 'compare'
               ? 'text-slate-50'
               : 'text-slate-400 hover:text-slate-100'
@@ -107,7 +107,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={() => onSelectMode('quiz')}
-          className={`relative flex h-13 sm:h-14 items-center gap-1.5 text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
+          className={`relative flex h-13 sm:h-14 items-center gap-1.5 px-0.5 text-[11px] min-[390px]:text-xs sm:text-sm font-medium observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400 ${
             workspaceMode === 'quiz'
               ? 'text-amber-300'
               : 'text-slate-400 hover:text-slate-100'

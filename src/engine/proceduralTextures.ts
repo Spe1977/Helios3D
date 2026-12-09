@@ -555,13 +555,15 @@ export function createStarfieldTexture(scene: Scene, isSoftwareGl: boolean): Dyn
   return tex;
 }
 
-const SOLID_BUMP_STYLES = new Set([
+const SOLID_BUMP_STYLES: ReadonlySet<CelestialBody['visual']['textureStyle']> = new Set([
   'cratered',
   'mars',
   'earth',
   'icy',
-  'volcanic',
+  'io',
+  'europa',
   'pluto',
+  'red_kbo',
   'comet',
 ]);
 

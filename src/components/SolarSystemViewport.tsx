@@ -62,6 +62,8 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
   const controllerRef = useRef<SolarSystemSceneController | null>(null);
   const callbacksRef = useRef({onSelectBody, onHoverBody, onRequestReset, onDateUpdate});
   const initialConfigRef = useRef(config);
+  const selectedBodyIdRef = useRef(config.selectedBodyId);
+  selectedBodyIdRef.current = config.selectedBodyId;
 
   const [isReady, setIsReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
@@ -89,14 +91,18 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
         onContextRestored: () => setWebglError(false),
       });
       controllerRef.current = controller;
-      window.__HELIOS_DEBUG__ = () => controller!.getCameraDebugState();
+      if (import.meta.env.DEV) {
+        window.__HELIOS_DEBUG__ = () => controller!.getCameraDebugState();
+      }
     } catch {
       setWebglError(true);
       setIsReady(true);
     }
 
     return () => {
-      delete window.__HELIOS_DEBUG__;
+      if (import.meta.env.DEV) {
+        delete window.__HELIOS_DEBUG__;
+      }
       controller?.dispose();
       controllerRef.current = null;
     };
@@ -121,10 +127,10 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
 
   // Handle explicit recenter trigger on currently selected body
   useEffect(() => {
-    if (recenterSignal > 0 && config.selectedBodyId) {
-      controllerRef.current?.focusBody(config.selectedBodyId);
+    if (recenterSignal > 0 && selectedBodyIdRef.current) {
+      controllerRef.current?.focusBody(selectedBodyIdRef.current);
     }
-  }, [recenterSignal, config.selectedBodyId]);
+  }, [recenterSignal]);
 
   // Handle explicit +/- zoom buttons & keyboard shortcuts
   useEffect(() => {

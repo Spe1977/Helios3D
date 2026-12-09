@@ -34,7 +34,7 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
     <section
       aria-label={dict.quizTitle}
       data-testid="quiz-banner"
-      className="observatory-surface fixed left-1/2 top-[60px] sm:top-[68px] z-25 w-[calc(100%-16px)] sm:w-[calc(100%-24px)] max-w-xl -translate-x-1/2 rounded-xl border-amber-400/40 p-3.5 sm:p-4 text-slate-100"
+      className="observatory-surface observatory-scroll fixed left-1/2 top-[60px] sm:top-[68px] z-25 w-[calc(100%-16px)] sm:w-[calc(100%-24px)] max-w-xl max-h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] overflow-y-auto -translate-x-1/2 rounded-xl border-amber-400/40 p-3.5 sm:p-4 text-slate-100"
     >
       {/* Top Status Strip */}
       <div className="flex items-center justify-between gap-2 text-xs text-slate-400">
@@ -61,7 +61,7 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
             type="button"
             onClick={onExit}
             aria-label={dict.quizExit}
-            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+            className="flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-colors focus-visible:outline-2 focus-visible:outline-sky-400"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -115,7 +115,7 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
                     <button
                       type="button"
                       onClick={onOpenCatalog}
-                      className="flex md:hidden min-h-8 items-center gap-1 rounded-md border border-slate-700 bg-[#131B2E] px-2.5 py-1 text-xs font-medium text-slate-200 hover:border-sky-400/60 transition-colors whitespace-nowrap"
+                      className="flex md:hidden min-h-9 items-center gap-1 rounded-md border border-slate-700 bg-[#131B2E] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-400/60 transition-colors whitespace-nowrap"
                     >
                       <Compass className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
                       {dict.openCatalog}
@@ -125,7 +125,7 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
                     <button
                       type="button"
                       onClick={onShowHint}
-                      className="flex min-h-8 items-center gap-1 rounded-md border border-slate-700 bg-[#131B2E] px-2.5 py-1 text-xs font-medium text-sky-300 hover:border-sky-400/60 transition-colors whitespace-nowrap shrink-0"
+                      className="flex min-h-9 items-center gap-1 rounded-md border border-slate-700 bg-[#131B2E] px-3 py-1.5 text-xs font-medium text-sky-300 hover:border-sky-400/60 transition-colors whitespace-nowrap shrink-0"
                     >
                       <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       {dict.quizHintButton}
@@ -142,20 +142,33 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
             )}
 
             {quiz.status === 'wrong' && (
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
-                <span className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-400/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">
+                <span className="flex items-center gap-1.5 flex-1 min-w-[160px]">
                   <XCircle className="h-4 w-4 shrink-0 text-rose-400" aria-hidden="true" />
                   {dict.quizWrong}
                 </span>
-                {!quiz.showHint && (
-                  <button
-                    type="button"
-                    onClick={onShowHint}
-                    className="shrink-0 font-semibold text-sky-300 hover:underline"
-                  >
-                    {dict.quizHintButton}
-                  </button>
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {onOpenCatalog && (
+                    <button
+                      type="button"
+                      onClick={onOpenCatalog}
+                      className="flex md:hidden min-h-9 items-center gap-1 rounded-md border border-slate-700 bg-[#131B2E] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-400/60 transition-colors whitespace-nowrap"
+                    >
+                      <Compass className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
+                      {dict.openCatalog}
+                    </button>
+                  )}
+                  {!quiz.showHint && (
+                    <button
+                      type="button"
+                      onClick={onShowHint}
+                      className="flex min-h-9 items-center gap-1 rounded-md border border-sky-400/35 bg-[#131B2E] px-3 py-1.5 text-xs font-semibold text-sky-300 hover:border-sky-400/70 transition-colors whitespace-nowrap shrink-0"
+                    >
+                      <HelpCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      {dict.quizHintButton}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -172,7 +185,7 @@ export const QuizBanner: React.FC<QuizBannerProps> = ({
                   <button
                     type="button"
                     onClick={onNext}
-                    className="rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors"
+                    className="min-h-9 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors"
                   >
                     {dict.quizNext}
                   </button>

@@ -38,12 +38,24 @@ const STORAGE_LIM = 'helios3d_lim';
 const STORAGE_QUIZ_BEST = 'helios3d_quiz_best';
 const ALL_BODY_IDS = SOLAR_SYSTEM_BODIES.map((b) => b.id);
 
+function isLanguage(value: unknown): value is Language {
+  return value === 'it' || value === 'en';
+}
+
+function isBoolean(value: unknown): value is boolean {
+  return typeof value === 'boolean';
+}
+
+function isNonNegativeInt(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 function HeliosApp() {
   const [language, setLanguage] = useState<Language>(() =>
-    loadStoredValue<Language>(STORAGE_LANG, 'it'),
+    loadStoredValue<Language>(STORAGE_LANG, 'it', isLanguage),
   );
   const [isLimMode, setIsLimMode] = useState<boolean>(() =>
-    loadStoredValue<boolean>(STORAGE_LIM, false),
+    loadStoredValue<boolean>(STORAGE_LIM, false, isBoolean),
   );
   const [isZenMode, setIsZenMode] = useState<boolean>(false);
 
@@ -86,15 +98,16 @@ function HeliosApp() {
 
   // 3D Quiz Engine state
   const [quiz, setQuiz] = useState<QuizState>(() =>
-    createInitialQuizState(loadStoredValue<number>(STORAGE_QUIZ_BEST, 0)),
+    createInitialQuizState(loadStoredValue<number>(STORAGE_QUIZ_BEST, 0, isNonNegativeInt)),
   );
 
   const dict = DICTIONARY[language];
 
-  // Persist user preferences & update <html lang>
+  // Persist user preferences & update <html lang> + <title>
   useEffect(() => {
     saveStoredValue(STORAGE_LANG, language);
     document.documentElement.lang = language;
+    document.title = DICTIONARY[language].pageTitle;
   }, [language]);
 
   useEffect(() => {
@@ -132,8 +145,9 @@ function HeliosApp() {
       setSelectedBodyId(bodyId);
       if (workspaceMode === 'quiz') {
         setQuiz((prev) => evaluateQuizPick(prev, bodyId));
-      } else if (typeof window !== 'undefined' && window.innerWidth < 768) {
-        // Close mobile catalog drawer after picking a body so inspector is unobstructed
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        // Close mobile catalog drawer after picking a body so inspector or quiz feedback is unobstructed
         setIsCatalogOpen(false);
       }
     },
@@ -164,6 +178,8 @@ function HeliosApp() {
         if (!selectedBodyId) {
           setSelectedBodyId('earth');
           setCompareTargetId('jupiter');
+        } else if (compareTargetId === selectedBodyId) {
+          setCompareTargetId(selectedBodyId === 'jupiter' ? 'earth' : 'jupiter');
         }
       } else if (mode === 'quiz') {
         setQuiz((prev) => createInitialQuizState(prev.bestScore));
@@ -173,7 +189,7 @@ function HeliosApp() {
         setInspectorTab('overview');
       }
     },
-    [selectedBodyId],
+    [selectedBodyId, compareTargetId],
   );
 
   const handleResetSystem = useCallback(() => {
@@ -242,15 +258,17 @@ function HeliosApp() {
           setIsZenMode(false);
         } else if (workspaceMode === 'quiz') {
           setWorkspaceMode('explore');
-        } else {
+        } else if (selectedBodyId) {
           setSelectedBodyId(null);
           setResetSignal((n) => n + 1);
+        } else if (typeof window !== 'undefined' && window.innerWidth < 768 && isCatalogOpen) {
+          setIsCatalogOpen(false);
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [workspaceMode, isZenMode, handleResetSystem, handleStepBody]);
+  }, [workspaceMode, isZenMode, selectedBodyId, isCatalogOpen, handleResetSystem, handleStepBody]);
 
   return (
     <div

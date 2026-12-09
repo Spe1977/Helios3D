@@ -361,14 +361,15 @@ export function formatLightTime(seconds: number, lang: 'it' | 'en'): string {
   if (seconds < 90) {
     return `${seconds.toFixed(1)} s`;
   }
-  const totalMinutes = seconds / 60;
-  if (totalMinutes < 90) {
-    const mins = Math.floor(totalMinutes);
-    const secs = Math.round(seconds % 60);
+  const roundedSeconds = Math.round(seconds);
+  if (roundedSeconds < 90 * 60) {
+    const mins = Math.floor(roundedSeconds / 60);
+    const secs = roundedSeconds % 60;
     return `${mins} min ${secs} s`;
   }
-  const hours = Math.floor(totalMinutes / 60);
-  const remMins = Math.round(totalMinutes % 60);
+  const roundedMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(roundedMinutes / 60);
+  const remMins = roundedMinutes % 60;
   return lang === 'it' ? `${hours} h ${remMins} min` : `${hours}h ${remMins}m`;
 }
 
@@ -391,9 +392,13 @@ export function formatSimulationDate(elapsedDays: number, lang: 'it' | 'en'): st
 }
 
 /**
- * Safe localStorage JSON reader with fallback.
+ * Safe localStorage JSON reader with fallback and optional runtime type guard.
  */
-export function loadStoredValue<T>(key: string, fallback: T): T {
+export function loadStoredValue<T>(
+  key: string,
+  fallback: T,
+  validate?: (value: unknown) => value is T,
+): T {
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return fallback;
@@ -402,7 +407,11 @@ export function loadStoredValue<T>(key: string, fallback: T): T {
     if (raw === null) {
       return fallback;
     }
-    return JSON.parse(raw) as T;
+    const parsed: unknown = JSON.parse(raw);
+    if (validate && !validate(parsed)) {
+      return fallback;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }

@@ -51,6 +51,11 @@ function formatNumber(n: number, lang: Language, maxDigits = 1): string {
   }).format(n);
 }
 
+function formatSignedTemp(tempC: number, lang: Language): string {
+  const formatted = formatNumber(tempC, lang, 0);
+  return tempC > 0 ? `+${formatted}` : formatted;
+}
+
 function formatOrbitalPeriod(days: number, lang: Language, dict: Dictionary): string {
   if (days === 0) return '—';
   const abs = Math.abs(days);
@@ -136,27 +141,35 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
       aria-label={body.name[language]}
       data-testid="inspector-panel"
       data-minimized={isMobileMinimized ? 'true' : 'false'}
-      className={`observatory-surface fixed z-25 flex flex-col text-slate-100
-        left-2 right-2 bottom-[70px] rounded-xl
-        ${isMobileMinimized ? 'max-h-none' : 'max-h-[48dvh]'}
-        md:left-auto md:top-[68px] md:bottom-[86px] md:right-3.5 md:max-h-none ${
+      className={`observatory-surface fixed z-25 flex flex-col overflow-hidden text-slate-100
+        left-2 right-2 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] rounded-xl
+        ${
+          isMobileMinimized
+            ? 'max-h-none'
+            : 'max-h-[min(48dvh,calc(100dvh-11rem-env(safe-area-inset-bottom)))]'
+        }
+        sm:left-auto sm:top-[64px] sm:bottom-[72px] sm:right-2.5 sm:w-[348px] sm:max-h-none
+        md:top-[68px] md:bottom-[86px] md:right-3.5 ${
           isLimMode ? 'md:w-[444px]' : 'md:w-[404px]'
         }`}
     >
-      {/* Mobile subtle pull-bar affordance */}
-      <div className="flex md:hidden justify-center pt-2">
-        <button
-          type="button"
-          onClick={() => setIsMobileMinimized((v) => !v)}
-          aria-label={isMobileMinimized ? dict.expandPanel : dict.collapsePanel}
-          className="h-1.5 w-10 rounded-full bg-slate-700/80 hover:bg-slate-500 transition-colors"
+      {/* Mobile portrait pull-bar affordance with comfortable thumb hit zone */}
+      <button
+        type="button"
+        onClick={() => setIsMobileMinimized((v) => !v)}
+        aria-label={isMobileMinimized ? dict.expandPanel : dict.collapsePanel}
+        className="flex sm:hidden w-full shrink-0 items-center justify-center py-3 group focus-visible:outline-2 focus-visible:outline-sky-400"
+      >
+        <span
+          aria-hidden="true"
+          className="h-1.5 w-10 rounded-full bg-slate-600/85 group-hover:bg-slate-400 transition-colors"
         />
-      </div>
+      </button>
 
       {/* Header with Stylized Miniature World Preview + Prev/Next & Recenter Controls */}
       <div
         className={`flex items-start justify-between gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3.5 ${
-          isMobileMinimized ? 'md:border-b md:border-slate-800/80' : 'border-b border-slate-800/80'
+          isMobileMinimized ? 'sm:border-b sm:border-slate-800/80' : 'border-b border-slate-800/80'
         }`}
       >
         <div className="flex min-w-0 flex-1 items-start gap-3">
@@ -223,18 +236,18 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
               onClick={() => onStepBody(-1)}
               aria-label={dict.prevBody}
               title={dict.prevBody}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
             >
-              <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => onStepBody(1)}
               aria-label={dict.nextBody}
               title={dict.nextBody}
-              className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
+              className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-slate-800 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
             >
-              <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+              <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
 
@@ -253,7 +266,7 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
             onClick={() => setIsMobileMinimized((v) => !v)}
             aria-label={isMobileMinimized ? dict.expandPanel : dict.collapsePanel}
             aria-expanded={!isMobileMinimized}
-            className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-700/60 bg-[#0F1626] text-slate-200 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
+            className="flex sm:hidden h-9 w-9 items-center justify-center rounded-lg border border-slate-700/60 bg-[#0F1626] text-slate-200 hover:text-white observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400"
           >
             {isMobileMinimized ? (
               <ChevronUp className="h-4 w-4" aria-hidden="true" />
@@ -278,8 +291,8 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
         role="tablist"
         aria-label={body.name[language]}
         className={`${
-          isMobileMinimized ? 'hidden md:grid' : 'grid'
-        } grid-cols-4 gap-1 border-b border-slate-800/80 bg-[#060A13] p-1.5`}
+          isMobileMinimized ? 'hidden sm:grid' : 'grid'
+        } shrink-0 grid-cols-4 gap-1 border-b border-slate-800/80 bg-[#060A13] p-1.5`}
       >
         {(
           [
@@ -297,13 +310,13 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
               role="tab"
               aria-selected={active}
               onClick={() => onChangeTab(tabKey)}
-              className={`flex min-h-9 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] sm:text-xs font-semibold observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
+              className={`flex min-h-10 sm:min-h-9 items-center justify-center gap-1 rounded-lg px-1.5 py-1.5 text-[11px] sm:text-xs font-semibold observatory-transition whitespace-nowrap focus-visible:outline-2 focus-visible:outline-sky-400 ${
                 active
                   ? 'bg-[#121B2F] text-sky-200 ring-1 ring-sky-400/45 shadow-sm'
                   : 'text-slate-400 hover:text-slate-100'
               }`}
             >
-              <Icon className="hidden sm:inline-block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Icon className="hidden md:inline-block h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{label}</span>
             </button>
           );
@@ -314,8 +327,8 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
       <div
         ref={scrollContainerRef}
         className={`${
-          isMobileMinimized ? 'hidden md:block' : 'block'
-        } observatory-scroll flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-4 sm:py-4 space-y-5`}
+          isMobileMinimized ? 'hidden sm:block' : 'block'
+        } observatory-scroll min-h-0 flex-1 overflow-y-auto px-3.5 py-3.5 sm:px-4 sm:py-4 space-y-5`}
       >
         {activeTab === 'overview' && (
           <>
@@ -342,7 +355,7 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
               <div>
                 <div className="text-[11px] text-slate-400">{dict.meanTemp}</div>
                 <div className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-slate-100">
-                  {body.meanTempC > 0 ? `+${body.meanTempC}` : body.meanTempC}{' '}
+                  {formatSignedTemp(body.meanTempC, language)}{' '}
                   <span className="text-xs font-normal text-slate-400">°C</span>
                 </div>
               </div>
@@ -748,16 +761,25 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
                 <tr>
                   <td className="py-2 font-sans text-slate-400">{dict.gravity}</td>
                   <td className="py-2 text-right text-slate-100">
-                    {formatNumber(body.gravityMs2, language, 2)} m/s²
+                    {formatNumber(body.gravityMs2, language, body.gravityMs2 < 0.1 ? 4 : 2)} m/s²
                   </td>
                   <td className="py-2 text-right text-slate-300">
-                    {formatNumber(compareTarget.gravityMs2, language, 2)} m/s²
+                    {formatNumber(
+                      compareTarget.gravityMs2,
+                      language,
+                      compareTarget.gravityMs2 < 0.1 ? 4 : 2,
+                    )}{' '}
+                    m/s²
                   </td>
                 </tr>
                 <tr>
                   <td className="py-2 font-sans text-slate-400">{dict.meanTemp}</td>
-                  <td className="py-2 text-right text-slate-100">{body.meanTempC} °C</td>
-                  <td className="py-2 text-right text-slate-300">{compareTarget.meanTempC} °C</td>
+                  <td className="py-2 text-right text-slate-100">
+                    {formatSignedTemp(body.meanTempC, language)} °C
+                  </td>
+                  <td className="py-2 text-right text-slate-300">
+                    {formatSignedTemp(compareTarget.meanTempC, language)} °C
+                  </td>
                 </tr>
                 <tr>
                   <td className="py-2 font-sans text-slate-400">{dict.distanceSun}</td>

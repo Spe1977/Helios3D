@@ -128,6 +128,9 @@ export interface Dictionary {
   readonly trackingLabel: string;
   readonly systemOverviewLabel: string;
   readonly speedPresetsLabel: string;
+  readonly pageTitle: string;
+  readonly emptySearchTitle: string;
+  readonly emptySearchReset: string;
 }
 
 export const DICTIONARY: Record<Language, Dictionary> = {
@@ -278,6 +281,9 @@ export const DICTIONARY: Record<Language, Dictionary> = {
     trackingLabel: 'Inquadratura',
     systemOverviewLabel: 'Sistema Solare',
     speedPresetsLabel: 'Velocità rapide',
+    pageTitle: 'Helios 3D — Sistema Solare Interattivo',
+    emptySearchTitle: 'Nessun corpo celeste trovato',
+    emptySearchReset: 'Ripristina filtri',
   },
   en: {
     appTitle: 'Helios 3D',
@@ -426,5 +432,8 @@ export const DICTIONARY: Record<Language, Dictionary> = {
     trackingLabel: 'Focus',
     systemOverviewLabel: 'Solar System',
     speedPresetsLabel: 'Quick speeds',
+    pageTitle: 'Helios 3D — Interactive Solar System',
+    emptySearchTitle: 'No celestial bodies found',
+    emptySearchReset: 'Reset filters',
   },
 };
