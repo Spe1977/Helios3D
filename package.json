@@ -31,7 +31,8 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts",
-    "check": "npm run lint && npm test && npm run build"
+    "check": "npm run lint && npm test && npm run build",
+    "deploy:cf": "npm run build && npx wrangler deploy"
   },
   "dependencies": {
     "@babylonjs/core": "^9.39.0",

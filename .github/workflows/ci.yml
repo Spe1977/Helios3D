@@ -44,9 +44,3 @@ jobs:
 
       - name: Build production PWA bundle
         run: npm run build
-
-      - name: Verify GitHub Pages subpath build
-        if: matrix.node-version == 22
-        env:
-          VITE_BASE_PATH: /helios-3d/
-        run: npm run build

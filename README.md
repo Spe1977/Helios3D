@@ -65,8 +65,8 @@
 - **Testing:** Native Node.js test runner (`node:test` via `tsx`) — 40 unit & integrity tests covering orbital mechanics, dual scale, atlas data benchmarks, camera/zoom math, quiz engine, and PWA/repo integrity
 
 ```text
-├── .github/                  # CI, GitHub Pages deploy, Dependabot, Issue & PR templates
-├── public/                   # PWA icons (SVG, PNG 192/512/maskable, Apple touch) & .nojekyll
+├── .github/                  # CI, Cloudflare Workers deploy workflow, Dependabot, Issue & PR templates
+├── public/                   # PWA icons (SVG, PNG 192/512/maskable, Apple touch) & Cloudflare _headers
 ├── src/
 │   ├── components/           # Modular React UI (Viewport, TopBar, Catalog, Inspector, Atlas, Dock, Quiz)
 │   ├── data/                 # Verified 27-body dataset, study atlas, quiz missions & IT/EN i18n
@@ -74,7 +74,8 @@
 │   ├── types/                # Strict TypeScript domain models
 │   └── utils/                # Pure math, camera, atlas, quiz logic + automated unit tests
 ├── index.html                # SEO, OpenGraph & PWA entry point
-└── vite.config.ts            # Vite + Tailwind + VitePWA + VITE_BASE_PATH config
+├── vite.config.ts            # Vite + Tailwind + VitePWA config
+└── wrangler.jsonc            # Cloudflare Workers Static Assets (SPA) config
 ```
 
 ---
@@ -109,23 +110,27 @@ npm run dev
 | `npm run build` | Build production bundle + PWA Service Worker into `dist/` |
 | `npm run preview` | Preview the production build locally on port `4173` |
 | `npm run check` | Run full pre-push verification (`lint` + `test` + `build`) |
+| `npm run deploy:cf` | Build and deploy directly to Cloudflare Workers via Wrangler |
 | `npm run clean` | Remove generated `dist/` and `dev-dist/` directories |
 
 ---
 
-## Deploying to GitHub Pages
+## Deploying to Cloudflare Workers
 
-Helios 3D includes a ready-to-use GitHub Actions deployment workflow (`.github/workflows/deploy-pages.yml`) that automatically sets `VITE_BASE_PATH` to your repository name and deploys the static PWA bundle to GitHub Pages on every push to `main`.
+Helios 3D is pre-configured for **Cloudflare Workers Static Assets** via [`wrangler.jsonc`](./wrangler.jsonc) (`assets.directory = "./dist"`, SPA fallback enabled) and [`public/_headers`](./public/_headers) (security headers + optimal PWA service worker caching). Zero environment variables or API keys are required.
 
-1. Push this repository to GitHub (default branch: `main`).
-2. Open **Settings → Pages** in your GitHub repository.
-3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. Push to `main` (or trigger **Deploy to GitHub Pages** manually from the **Actions** tab).
+### Option 1: Cloudflare Workers Native Git Integration (Recommended)
+1. Push this repository to GitHub.
+2. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), go to **Workers & Pages → Create → Import a repository** and select your GitHub repo.
+3. Confirm the build settings:
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Non-production branch deploy command:** `npx wrangler versions upload`
+4. Click **Save and Deploy** — Cloudflare automatically builds and deploys on every push using `wrangler.jsonc`.
 
-For manual subpath builds:
-```bash
-VITE_BASE_PATH="/helios-3d/" npm run build
-```
+### Option 2: Local CLI or GitHub Actions
+- **Local CLI:** Run `npx wrangler login` once, then `npm run deploy:cf`.
+- **GitHub Actions:** Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` under **Settings → Secrets and variables → Actions**, then run **Deploy to Cloudflare Workers** from the **Actions** tab (or uncomment `push` in `.github/workflows/deploy-cloudflare.yml`).
 
 ---
 

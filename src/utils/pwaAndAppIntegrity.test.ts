@@ -89,7 +89,7 @@ test('Code Quality — zero TODO/FIXME markers or explicit TypeScript any types 
   }
 });
 
-test('GitHub Readiness — community health files, bilingual docs, CI/Pages workflows, templates & lockfile exist', () => {
+test('GitHub & Cloudflare Workers Readiness — community health files, bilingual docs, wrangler.jsonc, CI/CF workflows & valid npm lockfile', () => {
   const requiredFiles = [
     'README.md',
     'README.it.md',
@@ -104,19 +104,20 @@ test('GitHub Readiness — community health files, bilingual docs, CI/Pages work
     '.nvmrc',
     '.env.example',
     'package-lock.json',
-    'public/.nojekyll',
+    'wrangler.jsonc',
+    'public/_headers',
     '.github/dependabot.yml',
     '.github/PULL_REQUEST_TEMPLATE.md',
     '.github/ISSUE_TEMPLATE/bug_report.yml',
     '.github/ISSUE_TEMPLATE/feature_request.yml',
     '.github/ISSUE_TEMPLATE/config.yml',
     '.github/workflows/ci.yml',
-    '.github/workflows/deploy-pages.yml',
+    '.github/workflows/deploy-cloudflare.yml',
   ];
 
   for (const relPath of requiredFiles) {
     const fullPath = path.join(ROOT, relPath);
-    assert.ok(fs.existsSync(fullPath), `Missing GitHub readiness file: ${relPath}`);
+    assert.ok(fs.existsSync(fullPath), `Missing readiness file: ${relPath}`);
   }
 
   // Bilingual README cross-links & package.json hygiene
@@ -134,12 +135,41 @@ test('GitHub Readiness — community health files, bilingual docs, CI/Pages work
   assert.equal(pkg.license, 'MIT');
   assert.ok(Boolean(pkg.engines?.node), 'package.json must declare engines.node');
 
+  // Verify Cloudflare Workers Static Assets configuration
+  const wrangler = JSON.parse(fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8')) as {
+    name?: string;
+    assets?: {directory?: string; not_found_handling?: string};
+  };
+  assert.equal(wrangler.name, 'helios-3d');
+  assert.equal(wrangler.assets?.directory, './dist');
+  assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');
+
+  // Verify package-lock.json contains genuine registry resolved URLs & integrity hashes for npm ci
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8')) as {
+    lockfileVersion?: number;
+    packages?: Record<
+      string,
+      {resolved?: string; integrity?: string; inBundle?: boolean; link?: boolean}
+    >;
+  };
+  assert.equal(lock.lockfileVersion, 3);
+  const lockEntries = Object.entries(lock.packages ?? {}).filter(([k]) => k !== '');
+  assert.ok(lockEntries.length > 50, 'package-lock.json must contain resolved dependency graph');
+  const missingResolved = lockEntries.filter(
+    ([, meta]) => !meta.inBundle && !meta.link && (!meta.resolved || !meta.integrity),
+  );
+  assert.equal(
+    missingResolved.length,
+    0,
+    `package-lock.json has ${missingResolved.length} entries missing resolved/integrity for npm ci`,
+  );
+
   // Verify workflows enforce least-privilege permissions and npm ci
   const ciYml = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
-  const pagesYml = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy-pages.yml'), 'utf8');
+  const cfYml = fs.readFileSync(path.join(ROOT, '.github/workflows/deploy-cloudflare.yml'), 'utf8');
   assert.match(ciYml, /contents:\s*read/);
   assert.match(ciYml, /npm ci/);
-  assert.match(pagesYml, /pages:\s*write/);
-  assert.match(pagesYml, /VITE_BASE_PATH/);
+  assert.match(cfYml, /cloudflare\/wrangler-action@v4/);
+  assert.match(cfYml, /npm ci/);
 });
 
