@@ -36,10 +36,7 @@ jobs:
           npm run lint
           npm test
 
-      - name: Build production PWA bundle
-        run: npm run build
-
-      - name: Deploy Worker with Static Assets
+      - name: Build & Deploy Worker with Static Assets
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}

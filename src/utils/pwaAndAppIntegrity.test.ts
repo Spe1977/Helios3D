@@ -138,9 +138,11 @@ test('GitHub & Cloudflare Workers Readiness — community health files, bilingua
   // Verify Cloudflare Workers Static Assets configuration
   const wrangler = JSON.parse(fs.readFileSync(path.join(ROOT, 'wrangler.jsonc'), 'utf8')) as {
     name?: string;
+    build?: {command?: string};
     assets?: {directory?: string; not_found_handling?: string};
   };
   assert.equal(wrangler.name, 'helios-3d');
+  assert.equal(wrangler.build?.command, 'npm run build');
   assert.equal(wrangler.assets?.directory, './dist');
   assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');
 
