@@ -10,7 +10,12 @@ import {FresnelParameters} from '@babylonjs/core/Materials/fresnelParameters';
 import {Material} from '@babylonjs/core/Materials/material';
 import {ImageProcessingConfiguration} from '@babylonjs/core/Materials/imageProcessingConfiguration';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
-import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
+import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
+import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder';
+import {CreateIcoSphere} from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
+import {CreateLines} from '@babylonjs/core/Meshes/Builders/linesBuilder';
+import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder';
+import {CreateSphere} from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {PointerEventTypes} from '@babylonjs/core/Events/pointerEvents';
 import '@babylonjs/core/Culling/ray';
@@ -54,6 +59,7 @@ import {
   createGlowTexture,
   createRingTexture,
   createStarfieldTexture,
+  type TextureQuality,
 } from './proceduralTextures';
 
 export interface SceneControllerCallbacks {
@@ -81,6 +87,9 @@ interface BodyNodeEntry {
   orbitRoot: TransformNode;
   tiltNode: TransformNode;
   mesh: Mesh;
+  material: StandardMaterial;
+  cloudMaterial?: StandardMaterial;
+  texturesHydrated: boolean;
   extraMeshes: Mesh[];
   cloudMesh?: Mesh;
   atmosphereMesh?: Mesh;
@@ -113,10 +122,14 @@ export class SolarSystemSceneController {
   private readonly scene: Scene;
   private readonly camera: ArcRotateCamera;
   private readonly isSoftwareGl: boolean;
+  private readonly isMobileDevice: boolean;
+  private readonly textureQuality: TextureQuality;
   private readonly callbacks: SceneControllerCallbacks;
 
   private readonly entries = new Map<string, BodyNodeEntry>();
   private readonly pickableMap = new Map<Mesh, string>();
+  private pendingTextureQueue: string[] = [];
+  private textureHydrationHandle: number | null = null;
   private asteroidBeltMesh: Mesh | null = null;
   private kuiperBeltMesh: Mesh | null = null;
   private habitableZoneMesh: Mesh | null = null;
@@ -176,17 +189,27 @@ export class SolarSystemSceneController {
     this.config = initialConfig;
     this.callbacks = callbacks;
     this.isSoftwareGl = detectSoftwareWebGL(canvas);
+    this.isMobileDevice =
+      this.isCoarsePointer ||
+      (typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 768);
+    this.textureQuality = this.isSoftwareGl
+      ? 'software'
+      : this.isMobileDevice
+        ? 'mobile'
+        : 'desktop';
 
     this.engine = new Engine(canvas, !this.isSoftwareGl, {
-      preserveDrawingBuffer: true,
+      // Only preserve drawing buffer in software WebGL; hardware mobile GPUs discard frames much faster
+      preserveDrawingBuffer: this.isSoftwareGl,
       stencil: true,
       antialias: !this.isSoftwareGl,
       powerPreference: 'high-performance',
       failIfMajorPerformanceCaveat: false,
     });
 
+    const maxDpr = this.isMobileDevice ? 1.5 : 2;
     this.engine.setHardwareScalingLevel(
-      this.isSoftwareGl ? 1.25 : 1 / Math.min(window.devicePixelRatio || 1, 2),
+      this.isSoftwareGl ? 1.25 : 1 / Math.min(window.devicePixelRatio || 1, maxDpr),
     );
 
     this.scene = new Scene(this.engine);
@@ -298,8 +321,9 @@ export class SolarSystemSceneController {
       }
     });
 
-    // Notify React UI that WebGL scene is live
+    // Notify React UI that WebGL scene is live immediately, then stream HD planet textures progressively
     this.callbacks.onReady();
+    this.scheduleTextureHydration();
   }
 
   private setupLighting(): void {
@@ -322,7 +346,7 @@ export class SolarSystemSceneController {
   }
 
   private setupStarfield(): void {
-    const dome = MeshBuilder.CreateSphere(
+    const dome = CreateSphere(
       'starfieldDome',
       {diameter: 3200, segments: 32, sideOrientation: Mesh.BACKSIDE},
       this.scene,
@@ -330,7 +354,7 @@ export class SolarSystemSceneController {
     const mat = new StandardMaterial('starfieldMat', this.scene);
     mat.disableLighting = true;
     mat.disableDepthWrite = true;
-    mat.emissiveTexture = createStarfieldTexture(this.scene, this.isSoftwareGl);
+    mat.emissiveTexture = createStarfieldTexture(this.scene, this.textureQuality);
     mat.specularColor = Color3.Black();
     dome.material = mat;
     dome.isPickable = false;
@@ -339,8 +363,8 @@ export class SolarSystemSceneController {
     dome.alwaysSelectAsActiveMesh = true;
 
     // Crisp pinpoint 3D starfield via GPU ThinInstances with realistic O/B/A/F/G/K/M spectral tint
-    const starCount = this.isSoftwareGl ? 720 : 1850;
-    const starMesh = MeshBuilder.CreateIcoSphere(
+    const starCount = this.isSoftwareGl ? 720 : this.isMobileDevice ? 1100 : 1850;
+    const starMesh = CreateIcoSphere(
       'crispStars',
       {radius: 0.48, subdivisions: 1},
       this.scene,
@@ -402,7 +426,7 @@ export class SolarSystemSceneController {
   }
 
   private buildBodies(): void {
-    const segments = this.isSoftwareGl ? 20 : 32;
+    const segments = this.isSoftwareGl ? 20 : this.isMobileDevice ? 24 : 32;
 
     for (const body of SOLAR_SYSTEM_BODIES) {
       const orbitRoot = new TransformNode(`orbitRoot_${body.id}`, this.scene);
@@ -416,7 +440,7 @@ export class SolarSystemSceneController {
 
       if (body.shape === 'contact_binary') {
         // Arrokoth: iconic bilobed "snowman" contact binary
-        const largerLobe = MeshBuilder.CreateSphere(
+        const largerLobe = CreateSphere(
           `mesh_${body.id}`,
           {diameter: 1.5, segments: 18},
           this.scene,
@@ -424,7 +448,7 @@ export class SolarSystemSceneController {
         largerLobe.scaling.set(1.05, 0.62, 0.96);
         largerLobe.position.set(-0.46, 0, 0);
 
-        const smallerLobe = MeshBuilder.CreateSphere(
+        const smallerLobe = CreateSphere(
           `mesh_${body.id}_lobe2`,
           {diameter: 1.1, segments: 18},
           this.scene,
@@ -436,7 +460,7 @@ export class SolarSystemSceneController {
         mainMesh = largerLobe;
         extraMeshes.push(smallerLobe);
       } else {
-        mainMesh = MeshBuilder.CreateSphere(
+        mainMesh = CreateSphere(
           `mesh_${body.id}`,
           {diameter: 2, segments: body.category === 'moon' ? Math.max(14, segments - 8) : segments},
           this.scene,
@@ -449,19 +473,21 @@ export class SolarSystemSceneController {
         em.renderingGroupId = 1;
       }
 
-      // Material with procedural HD texture
+      // Material: bake Sun texture synchronously for instant Frame 1 hero, stream all others progressively
       const mat = new StandardMaterial(`mat_${body.id}`, this.scene);
-      const bodyTex = createBodyTexture(this.scene, body, this.isSoftwareGl);
+      let texturesHydrated = false;
 
       if (body.category === 'star') {
+        const sunTex = createBodyTexture(this.scene, body, this.textureQuality);
+        texturesHydrated = true;
         mat.disableLighting = true;
-        mat.emissiveTexture = bodyTex;
+        mat.emissiveTexture = sunTex;
         mat.diffuseColor = Color3.Black();
         mat.specularColor = Color3.Black();
         mainMesh.material = mat;
 
         // Inner & outer luminous solar corona billboard planes (additive, no depth write)
-        const innerHalo = MeshBuilder.CreatePlane('sunHaloInner', {size: 16.5}, this.scene);
+        const innerHalo = CreatePlane('sunHaloInner', {size: 16.5}, this.scene);
         innerHalo.billboardMode = Mesh.BILLBOARDMODE_ALL;
         innerHalo.parent = orbitRoot;
         innerHalo.isPickable = false;
@@ -483,7 +509,7 @@ export class SolarSystemSceneController {
         innerHalo.material = haloMat1;
         extraMeshes.push(innerHalo);
 
-        const outerHalo = MeshBuilder.CreatePlane('sunHaloOuter', {size: 27.5}, this.scene);
+        const outerHalo = CreatePlane('sunHaloOuter', {size: 27.5}, this.scene);
         outerHalo.billboardMode = Mesh.BILLBOARDMODE_ALL;
         outerHalo.parent = orbitRoot;
         outerHalo.isPickable = false;
@@ -506,12 +532,8 @@ export class SolarSystemSceneController {
         this.sunCoronaOuter = outerHalo;
         extraMeshes.push(outerHalo);
       } else {
-        mat.diffuseTexture = bodyTex;
-        const bumpTex = createBodyBumpTexture(this.scene, body, this.isSoftwareGl);
-        if (bumpTex) {
-          bumpTex.level = 0.48;
-          mat.bumpTexture = bumpTex;
-        }
+        // Start with authentic physical base albedo so Frame 1 paints instantaneously while HD textures stream
+        mat.diffuseColor = Color3.FromHexString(body.visual.baseColor);
         mat.specularColor =
           body.id === 'earth'
             ? new Color3(0.32, 0.42, 0.52)
@@ -545,10 +567,11 @@ export class SolarSystemSceneController {
       this.applyMeshScale(mainMesh, body, radius);
       this.pickableMap.set(mainMesh, body.id);
 
-      // Earth translucent swirling cloud shell
+      // Earth translucent swirling cloud shell (texture hydrated progressively with Earth)
       let cloudMesh: Mesh | undefined;
+      let cloudMaterial: StandardMaterial | undefined;
       if (body.id === 'earth') {
-        cloudMesh = MeshBuilder.CreateSphere(
+        cloudMesh = CreateSphere(
           'earthClouds',
           {diameter: 2.042, segments},
           this.scene,
@@ -556,21 +579,19 @@ export class SolarSystemSceneController {
         cloudMesh.parent = tiltNode;
         cloudMesh.isPickable = false;
         cloudMesh.renderingGroupId = 1;
-        const cloudMat = new StandardMaterial('earthCloudMat', this.scene);
-        const cloudTex = createEarthCloudTexture(this.scene, this.isSoftwareGl);
-        cloudMat.diffuseTexture = cloudTex;
-        cloudMat.opacityTexture = cloudTex;
-        cloudMat.specularColor = Color3.Black();
-        cloudMat.emissiveColor = new Color3(0.05, 0.06, 0.09);
-        cloudMat.disableDepthWrite = true;
-        cloudMesh.material = cloudMat;
+        cloudMesh.isVisible = false;
+        cloudMaterial = new StandardMaterial('earthCloudMat', this.scene);
+        cloudMaterial.specularColor = Color3.Black();
+        cloudMaterial.emissiveColor = new Color3(0.05, 0.06, 0.09);
+        cloudMaterial.disableDepthWrite = true;
+        cloudMesh.material = cloudMaterial;
         cloudMesh.scaling.set(radius, radius, radius);
       }
 
       // Delicate sunlit Rayleigh atmospheric scattering halo shell
       let atmosphereMesh: Mesh | undefined;
       if (body.hasAtmosphere && body.atmosphereColorHex && body.category !== 'star') {
-        atmosphereMesh = MeshBuilder.CreateSphere(
+        atmosphereMesh = CreateSphere(
           `atmosphere_${body.id}`,
           {diameter: 2.085, segments: Math.max(18, segments - 4)},
           this.scene,
@@ -600,7 +621,7 @@ export class SolarSystemSceneController {
       let ringMesh: Mesh | undefined;
       if (body.hasRings && body.ringConfig) {
         const ring = body.ringConfig;
-        ringMesh = MeshBuilder.CreateDisc(
+        ringMesh = CreateDisc(
           `ring_${body.id}`,
           {radius: ring.outerMultiplier, tessellation: this.isSoftwareGl ? 48 : 80},
           this.scene,
@@ -636,7 +657,7 @@ export class SolarSystemSceneController {
         cometTailNode.parent = orbitRoot;
 
         // Luminous icy coma
-        const coma = MeshBuilder.CreatePlane('halleyComa', {size: 3.2}, this.scene);
+        const coma = CreatePlane('halleyComa', {size: 3.2}, this.scene);
         coma.billboardMode = Mesh.BILLBOARDMODE_ALL;
         coma.parent = orbitRoot;
         coma.isPickable = false;
@@ -657,7 +678,7 @@ export class SolarSystemSceneController {
         coma.material = comaMat;
 
         // Ion tail (soft fading cyan-blue plasma cone pointing strictly away from Sun)
-        const ionTail = MeshBuilder.CreateCylinder(
+        const ionTail = CreateCylinder(
           'halleyIonTail',
           {diameterTop: 2.0, diameterBottom: 0.16, height: 10.5, tessellation: 18, cap: Mesh.NO_CAP},
           this.scene,
@@ -683,7 +704,7 @@ export class SolarSystemSceneController {
         ionTail.material = ionMat;
 
         // Dust tail (slightly wider warm-pale curved offset cone fading smoothly to zero)
-        const dustTail = MeshBuilder.CreateCylinder(
+        const dustTail = CreateCylinder(
           'halleyDustTail',
           {diameterTop: 2.8, diameterBottom: 0.22, height: 8.2, tessellation: 18, cap: Mesh.NO_CAP},
           this.scene,
@@ -715,6 +736,9 @@ export class SolarSystemSceneController {
         orbitRoot,
         tiltNode,
         mesh: mainMesh,
+        material: mat,
+        cloudMaterial,
+        texturesHydrated,
         extraMeshes,
         cloudMesh,
         atmosphereMesh,
@@ -723,6 +747,33 @@ export class SolarSystemSceneController {
         currentRadius: radius,
         targetRadius: radius,
       });
+    }
+
+    // Prioritize hero planets first so the iconic Solar System reaches full HD within ~1 second
+    const priorityIds = [
+      'earth',
+      'jupiter',
+      'saturn',
+      'mars',
+      'venus',
+      'mercury',
+      'uranus',
+      'neptune',
+      'moon',
+    ];
+    const seen = new Set<string>(['sun']);
+    this.pendingTextureQueue = [];
+    for (const id of priorityIds) {
+      if (this.entries.has(id) && !seen.has(id)) {
+        this.pendingTextureQueue.push(id);
+        seen.add(id);
+      }
+    }
+    for (const body of SOLAR_SYSTEM_BODIES) {
+      if (!seen.has(body.id)) {
+        this.pendingTextureQueue.push(body.id);
+        seen.add(body.id);
+      }
     }
 
     // Wire moon parent hierarchies cleanly so moons orbit their host planet
@@ -774,7 +825,7 @@ export class SolarSystemSceneController {
         points.push(new Vector3(out.x, out.y, out.z));
       }
 
-      const line = MeshBuilder.CreateLines(
+      const line = CreateLines(
         `orbit_${body.id}`,
         {points, updatable: false},
         this.scene,
@@ -863,7 +914,7 @@ export class SolarSystemSceneController {
 
     // 1. Main Asteroid Belt (between Mars and Jupiter)
     const asteroidCount = this.isSoftwareGl ? 280 : 820;
-    const rockProto = MeshBuilder.CreateIcoSphere(
+    const rockProto = CreateIcoSphere(
       'asteroidBelt',
       {radius: 0.085, subdivisions: 1},
       this.scene,
@@ -910,7 +961,7 @@ export class SolarSystemSceneController {
 
     // 2. Kuiper Belt (beyond Neptune out to Eris/Arrokoth)
     const kuiperCount = this.isSoftwareGl ? 320 : 960;
-    const iceProto = MeshBuilder.CreateIcoSphere(
+    const iceProto = CreateIcoSphere(
       'kuiperBelt',
       {radius: 0.13, subdivisions: 1},
       this.scene,
@@ -957,7 +1008,7 @@ export class SolarSystemSceneController {
     const innerR = earthOrbit * 0.86;
     const outerR = earthOrbit * 1.24;
 
-    const ring = MeshBuilder.CreateDisc(
+    const ring = CreateDisc(
       'habitableZoneDisc',
       {radius: outerR, tessellation: 72},
       this.scene,
@@ -1768,9 +1819,73 @@ export class SolarSystemSceneController {
     }
   }
 
+  private hydrateBodyTextures(bodyId: string): void {
+    if (this.disposed) return;
+    const entry = this.entries.get(bodyId);
+    if (!entry || entry.texturesHydrated) return;
+
+    const bodyTex = createBodyTexture(this.scene, entry.body, this.textureQuality);
+    entry.material.diffuseColor = Color3.White();
+    entry.material.diffuseTexture = bodyTex;
+
+    const bumpTex = createBodyBumpTexture(this.scene, entry.body, this.textureQuality);
+    if (bumpTex) {
+      bumpTex.level = 0.48;
+      entry.material.bumpTexture = bumpTex;
+    }
+
+    if (entry.body.id === 'earth' && entry.cloudMaterial && entry.cloudMesh) {
+      const cloudTex = createEarthCloudTexture(this.scene, this.textureQuality);
+      entry.cloudMaterial.diffuseTexture = cloudTex;
+      entry.cloudMaterial.opacityTexture = cloudTex;
+      entry.cloudMesh.isVisible = true;
+    }
+
+    entry.texturesHydrated = true;
+  }
+
+  private scheduleTextureHydration(): void {
+    if (this.disposed || this.pendingTextureQueue.length === 0) {
+      this.textureHydrationHandle = null;
+      return;
+    }
+
+    const step = () => {
+      this.textureHydrationHandle = null;
+      if (this.disposed || this.pendingTextureQueue.length === 0) return;
+
+      const startMs = performance.now();
+      const budgetMs = this.isMobileDevice ? 8 : 12;
+
+      // Hydrate at least 1 body per frame, staying strictly inside frame budget so 60 FPS stays smooth
+      while (this.pendingTextureQueue.length > 0) {
+        const nextId = this.pendingTextureQueue.shift()!;
+        const entry = this.entries.get(nextId);
+        if (entry && !entry.texturesHydrated) {
+          this.hydrateBodyTextures(nextId);
+          if (performance.now() - startMs >= budgetMs) {
+            break;
+          }
+        }
+      }
+
+      if (this.pendingTextureQueue.length > 0 && !this.disposed) {
+        this.scheduleTextureHydration();
+      }
+    };
+
+    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+      this.textureHydrationHandle = window.requestAnimationFrame(step);
+    } else {
+      step();
+    }
+  }
+
   public focusBody(bodyId: string): void {
     const entry = this.entries.get(bodyId);
     if (!entry) return;
+    // Ensure inspected body immediately shows crisp procedural surface detail
+    this.hydrateBodyTextures(bodyId);
     this.zoomTargetBodyId = bodyId;
     this.applyCameraLimitsForBody(bodyId);
 
@@ -1870,6 +1985,11 @@ export class SolarSystemSceneController {
 
   public dispose(): void {
     this.disposed = true;
+    if (this.textureHydrationHandle !== null && typeof window !== 'undefined') {
+      window.cancelAnimationFrame(this.textureHydrationHandle);
+      this.textureHydrationHandle = null;
+    }
+    this.pendingTextureQueue = [];
     this.resizeObserver?.disconnect();
     window.removeEventListener('resize', this.handleResize);
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);

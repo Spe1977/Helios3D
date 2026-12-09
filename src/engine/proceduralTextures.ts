@@ -102,19 +102,23 @@ const HERO_TEXTURE_IDS = new Set([
   'neptune',
 ]);
 
+export type TextureQuality = 'software' | 'mobile' | 'desktop';
+
 /**
  * Generates an equirectangular high-craft procedural texture for a celestial body.
  */
 export function createBodyTexture(
   scene: Scene,
   body: CelestialBody,
-  isSoftwareGl: boolean,
+  quality: TextureQuality,
 ): DynamicTexture {
   const isHero = HERO_TEXTURE_IDS.has(body.id);
-  const width = isSoftwareGl ? 256 : isHero ? 768 : 512;
-  const height = isSoftwareGl ? 128 : isHero ? 384 : 256;
+  const width =
+    quality === 'software' ? 256 : quality === 'mobile' ? (isHero ? 512 : 256) : isHero ? 768 : 512;
+  const height =
+    quality === 'software' ? 128 : quality === 'mobile' ? (isHero ? 256 : 128) : isHero ? 384 : 256;
   const tex = new DynamicTexture(`tex_${body.id}`, {width, height}, scene, true);
-  tex.anisotropicFilteringLevel = isSoftwareGl ? 1 : 8;
+  tex.anisotropicFilteringLevel = quality === 'software' ? 1 : quality === 'mobile' ? 4 : 8;
   const ctx = tex.getContext();
   const imgData = ctx.getImageData(0, 0, width, height);
   const data = imgData.data;
@@ -338,9 +342,9 @@ export function createBodyTexture(
 /**
  * Generates Earth's translucent swirling cloud layer texture.
  */
-export function createEarthCloudTexture(scene: Scene, isSoftwareGl: boolean): DynamicTexture {
-  const width = isSoftwareGl ? 256 : 512;
-  const height = isSoftwareGl ? 128 : 256;
+export function createEarthCloudTexture(scene: Scene, quality: TextureQuality): DynamicTexture {
+  const width = quality === 'software' ? 256 : quality === 'mobile' ? 384 : 512;
+  const height = quality === 'software' ? 128 : quality === 'mobile' ? 192 : 256;
   const tex = new DynamicTexture('tex_earth_clouds', {width, height}, scene, true);
   tex.hasAlpha = true;
   const ctx = tex.getContext();
@@ -486,9 +490,9 @@ export function createCometTailTexture(
  * and subtle stochastic micro-dither to eliminate 8-bit gradient banding.
  * Crisp pinpoint stars are rendered separately via GPU ThinInstances with spectral colors.
  */
-export function createStarfieldTexture(scene: Scene, isSoftwareGl: boolean): DynamicTexture {
-  const width = isSoftwareGl ? 512 : 1024;
-  const height = isSoftwareGl ? 256 : 512;
+export function createStarfieldTexture(scene: Scene, quality: TextureQuality): DynamicTexture {
+  const width = quality === 'desktop' ? 1024 : 512;
+  const height = quality === 'desktop' ? 512 : 256;
   const tex = new DynamicTexture('tex_starfield', {width, height}, scene, true);
   const ctx = tex.getContext();
 
@@ -574,14 +578,14 @@ const SOLID_BUMP_STYLES: ReadonlySet<CelestialBody['visual']['textureStyle']> = 
 export function createBodyBumpTexture(
   scene: Scene,
   body: CelestialBody,
-  isSoftwareGl: boolean,
+  quality: TextureQuality,
 ): DynamicTexture | null {
   if (!SOLID_BUMP_STYLES.has(body.visual.textureStyle)) {
     return null;
   }
 
-  const width = isSoftwareGl ? 128 : 256;
-  const height = isSoftwareGl ? 64 : 128;
+  const width = quality === 'desktop' ? 256 : 128;
+  const height = quality === 'desktop' ? 128 : 64;
   const tex = new DynamicTexture(`bump_${body.id}`, {width, height}, scene, true);
   const ctx = tex.getContext();
   const imgData = ctx.getImageData(0, 0, width, height);

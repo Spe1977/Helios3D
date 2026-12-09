@@ -1,9 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {BODY_BY_ID} from '../data/solarSystemData';
 import type {Dictionary} from '../data/i18n';
-import {
+import type {
+  SceneSimulationConfig,
   SolarSystemSceneController,
-  type SceneSimulationConfig,
 } from '../engine/solarSystemScene';
 import type {Language, ProjectedLabel} from '../types/astronomy';
 
@@ -73,33 +73,44 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
     callbacksRef.current = {onSelectBody, onHoverBody, onRequestReset, onDateUpdate};
   }, [onSelectBody, onHoverBody, onRequestReset, onDateUpdate]);
 
-  // Mount Babylon.js engine and scene strictly once
+  // Dynamically import and mount Babylon.js engine and scene strictly once
+  // so React UI paints immediately without waiting for the 3D engine chunk
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    let cancelled = false;
     let controller: SolarSystemSceneController | null = null;
-    try {
-      controller = new SolarSystemSceneController(canvas, initialConfigRef.current, {
-        onSelectBody: (id) => callbacksRef.current.onSelectBody(id),
-        onHoverBody: (id) => callbacksRef.current.onHoverBody(id),
-        onRequestReset: () => callbacksRef.current.onRequestReset(),
-        onDateUpdate: (days) => callbacksRef.current.onDateUpdate(days),
-        onLabelsProject: (projected) => setLabels(projected),
-        onReady: () => setIsReady(true),
-        onContextLost: () => setWebglError(true),
-        onContextRestored: () => setWebglError(false),
+
+    void import('../engine/solarSystemScene')
+      .then(({SolarSystemSceneController: SceneController}) => {
+        if (cancelled) return;
+        controller = new SceneController(canvas, initialConfigRef.current, {
+          onSelectBody: (id) => callbacksRef.current.onSelectBody(id),
+          onHoverBody: (id) => callbacksRef.current.onHoverBody(id),
+          onRequestReset: () => callbacksRef.current.onRequestReset(),
+          onDateUpdate: (days) => callbacksRef.current.onDateUpdate(days),
+          onLabelsProject: (projected) => setLabels(projected),
+          onReady: () => setIsReady(true),
+          onContextLost: () => setWebglError(true),
+          onContextRestored: () => setWebglError(false),
+        });
+        controllerRef.current = controller;
+        // Apply any config updates that occurred while the 3D chunk was streaming
+        controller.updateConfig(initialConfigRef.current);
+        if (import.meta.env.DEV) {
+          window.__HELIOS_DEBUG__ = () => controller!.getCameraDebugState();
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setWebglError(true);
+          setIsReady(true);
+        }
       });
-      controllerRef.current = controller;
-      if (import.meta.env.DEV) {
-        window.__HELIOS_DEBUG__ = () => controller!.getCameraDebugState();
-      }
-    } catch {
-      setWebglError(true);
-      setIsReady(true);
-    }
 
     return () => {
+      cancelled = true;
       if (import.meta.env.DEV) {
         delete window.__HELIOS_DEBUG__;
       }
@@ -107,6 +118,9 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
       controllerRef.current = null;
     };
   }, []);
+
+  // Keep latest config ref synced in case user toggles controls while 3D chunk is loading
+  initialConfigRef.current = config;
 
   // Push config updates into controller without remounting WebGL
   useEffect(() => {
@@ -320,11 +334,21 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
         </p>
       )}
 
-      {/* Loading veil until first WebGL frame */}
+      {/* Seamless orbital loading veil matching boot splash until first WebGL frame */}
       {!isReady && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#050811] text-slate-200">
-          <div className="h-10 w-10 rounded-full border-2 border-amber-400/25 border-t-amber-400 animate-spin" />
-          <p className="mt-4 text-sm font-medium text-slate-300">{dict.loadingScene}</p>
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[radial-gradient(circle_at_50%_45%,#0d1629_0%,#060911_65%)] text-slate-200"
+        >
+          <div className="relative flex h-16 w-16 items-center justify-center" aria-hidden="true">
+            <span className="absolute inset-0 rounded-full border-2 border-sky-400/15 border-t-sky-400 border-r-amber-400/75 animate-spin" />
+            <span className="h-6 w-6 rounded-full bg-[radial-gradient(circle_at_35%_35%,#fef08a,#f59e0b_65%,#b45309)] shadow-[0_0_24px_rgba(251,191,36,0.55)]" />
+          </div>
+          <p className="mt-4 font-display text-base font-bold tracking-tight text-slate-50">
+            {dict.appTitle}
+          </p>
+          <p className="mt-1.5 text-xs font-medium text-slate-400">{dict.loadingScene}</p>
         </div>
       )}
 
