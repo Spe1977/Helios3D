@@ -1,5 +1,6 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {
+  Activity,
   ArrowRight,
   BookOpen,
   Calculator,
@@ -20,7 +21,9 @@ import type {CelestialBody, Language} from '../types/astronomy';
 import {
   calculatePlanetaryExperience,
   compareBodies,
+  computeLiveBodyTelemetry,
   formatLightTime,
+  formatSimulationDate,
 } from '../utils/astronomyMath';
 import {AtlasSection} from './AtlasSection';
 
@@ -32,6 +35,7 @@ interface BodyInspectorPanelProps {
   compareTargetId: string;
   earthWeightKg: number;
   earthAgeYears: number;
+  elapsedDays: number;
   language: Language;
   dict: Dictionary;
   isLimMode: boolean;
@@ -96,6 +100,7 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
   compareTargetId,
   earthWeightKg,
   earthAgeYears,
+  elapsedDays,
   language,
   dict,
   isLimMode,
@@ -128,8 +133,19 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
   const atlasEntry = getAtlasEntry(body.id);
   const compareTargetAtlas = getAtlasEntry(compareTarget.id);
 
-  const experience = calculatePlanetaryExperience(body, earthWeightKg, earthAgeYears);
-  const comparison = compareBodies(body, compareTarget);
+  const telemetry = useMemo(
+    () => computeLiveBodyTelemetry(body, elapsedDays),
+    [body, elapsedDays],
+  );
+  const experience = useMemo(
+    () => calculatePlanetaryExperience(body, earthWeightKg, earthAgeYears, elapsedDays),
+    [body, earthWeightKg, earthAgeYears, elapsedDays],
+  );
+  const comparison = useMemo(
+    () => compareBodies(body, compareTarget),
+    [body, compareTarget],
+  );
+  const simDateLabel = formatSimulationDate(elapsedDays, language);
 
   // Visual proportional diameters for SVG comparison (clamped so small bodies remain visible)
   const maxD = Math.max(body.diameterKm, compareTarget.diameterKm);
@@ -335,6 +351,117 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
             <p className={`${isLimMode ? 'text-base' : 'text-sm'} leading-relaxed text-slate-200`}>
               {body.summary[language]}
             </p>
+
+            {/* Live Ephemeris Telemetry Card */}
+            <section
+              aria-label={dict.liveTelemetryTitle}
+              data-testid="live-telemetry-section"
+              className="rounded-lg border border-sky-400/25 bg-[#070D19] p-3 space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                  <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{dict.liveTelemetryTitle}</span>
+                </div>
+                <span
+                  data-testid="telemetry-sim-date"
+                  className="font-mono text-[11px] tabular-nums text-sky-200"
+                >
+                  {simDateLabel}
+                </span>
+              </div>
+
+              {telemetry.inheritsHostState && parentBody && (
+                <p className="text-[11px] text-slate-400">
+                  {dict.telemetryHostReference}{' '}
+                  <span className="font-medium text-slate-300">{parentBody.name[language]}</span>
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetrySunDistance}</div>
+                  <div
+                    data-testid="telemetry-sun-distance"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-slate-100"
+                  >
+                    {body.category === 'star'
+                      ? '0 AU'
+                      : `${formatNumber(telemetry.distanceFromSunAU, language, 2)} AU`}
+                  </div>
+                  <div className="font-mono text-[10px] tabular-nums text-slate-400">
+                    {body.category === 'star'
+                      ? '0 M km'
+                      : `${formatNumber(telemetry.distanceFromSunMillionKm, language, 1)} M km`}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetryEarthDistance}</div>
+                  <div
+                    data-testid="telemetry-earth-distance"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-slate-100"
+                  >
+                    {body.id === 'earth'
+                      ? '0 AU'
+                      : body.id === 'moon'
+                        ? `${formatNumber(body.semiMajorAxisKm, language, 0)} km`
+                        : `${formatNumber(telemetry.distanceFromEarthAU, language, 2)} AU`}
+                  </div>
+                  <div className="font-mono text-[10px] tabular-nums text-slate-400">
+                    {body.id === 'earth'
+                      ? '0 M km'
+                      : body.id === 'moon'
+                        ? `${formatNumber(telemetry.distanceFromEarthAU, language, 4)} AU`
+                        : `${formatNumber(telemetry.distanceFromEarthMillionKm, language, 1)} M km`}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetryEarthLightTime}</div>
+                  <div
+                    data-testid="telemetry-earth-light-time"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-sky-200"
+                  >
+                    {formatLightTime(telemetry.lightTimeFromEarthSeconds, language)}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetryOrbitalSpeed}</div>
+                  <div
+                    data-testid="telemetry-orbital-speed"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-slate-100"
+                  >
+                    {telemetry.orbitalSpeedKmS === null
+                      ? '—'
+                      : `${formatNumber(telemetry.orbitalSpeedKmS, language, 2)} km/s`}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetryTrueAnomaly}</div>
+                  <div
+                    data-testid="telemetry-true-anomaly"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-slate-200"
+                  >
+                    {telemetry.trueAnomalyDeg === null
+                      ? '—'
+                      : `${formatNumber(telemetry.trueAnomalyDeg, language, 1)}°`}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="text-[11px] text-slate-400">{dict.telemetrySunLightTime}</div>
+                  <div
+                    data-testid="telemetry-sun-light-time"
+                    className="mt-0.5 font-mono text-xs font-semibold tabular-nums text-slate-200"
+                  >
+                    {formatLightTime(telemetry.lightTimeFromSunSeconds, language)}
+                  </div>
+                </div>
+              </div>
+            </section>
 
             {/* Verified Physical & Orbital Metrics Grid */}
             <div className="grid grid-cols-2 gap-x-4 gap-y-3 border-y border-slate-800 py-3.5">
@@ -574,17 +701,36 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
               </div>
             </div>
 
-            {/* Light & Spacecraft Travel Times */}
+            {/* Light & Spacecraft Travel Times (Instantaneous Real Earth–Body Distance) */}
             <div className="space-y-2.5 border-t border-slate-800 pt-3.5 text-xs">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400">{dict.lightTimeLabel}</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-100">
+                <span className="text-slate-400">{dict.experienceCurrentDistance}</span>
+                <span
+                  data-testid="calc-earth-distance"
+                  className="font-mono font-semibold tabular-nums text-sky-200"
+                >
+                  {body.id === 'earth'
+                    ? '0 km'
+                    : body.id === 'moon'
+                      ? `${formatNumber(body.semiMajorAxisKm, language, 0)} km`
+                      : `${formatNumber(telemetry.distanceFromEarthAU, language, 2)} AU (${formatNumber(telemetry.distanceFromEarthMillionKm, language, 1)} M km)`}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate-400">{dict.telemetryEarthLightTime}</span>
+                <span
+                  data-testid="calc-light-time"
+                  className="font-mono font-semibold tabular-nums text-slate-100"
+                >
                   {formatLightTime(experience.lightTimeSeconds, language)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">{dict.probeTripLabel}</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-100">
+                <span
+                  data-testid="calc-probe-trip"
+                  className="font-mono font-semibold tabular-nums text-slate-100"
+                >
                   {body.id === 'earth'
                     ? '0'
                     : formatTripDuration(experience.probeFlightDays, language, dict)}
@@ -592,7 +738,10 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400">{dict.jetTripLabel}</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-100">
+                <span
+                  data-testid="calc-jet-trip"
+                  className="font-mono font-semibold tabular-nums text-slate-100"
+                >
                   {body.id === 'earth'
                     ? '0'
                     : formatTripDuration(experience.jetFlightHours / 24, language, dict)}

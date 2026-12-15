@@ -1,11 +1,17 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {BODY_BY_ID} from '../data/solarSystemData';
+import {SPACECRAFT_BY_ID} from '../data/spacecraftData';
 import type {Dictionary} from '../data/i18n';
 import type {
   SceneSimulationConfig,
   SolarSystemSceneController,
 } from '../engine/solarSystemScene';
-import type {Language, ProjectedLabel} from '../types/astronomy';
+import type {
+  Language,
+  ProjectedLabel,
+  ProjectedSpacecraftLabel,
+  SpacecraftId,
+} from '../types/astronomy';
 
 export interface ZoomSignal {
   readonly direction: 'in' | 'out';
@@ -18,8 +24,14 @@ export interface OrbitNudgeSignal {
   readonly seq: number;
 }
 
+export interface EpochJumpSignal {
+  readonly elapsedDays: number;
+  readonly seq: number;
+}
+
 interface SolarSystemViewportProps {
   config: SceneSimulationConfig;
+  initialElapsedDays: number;
   language: Language;
   dict: Dictionary;
   isLimMode: boolean;
@@ -29,7 +41,9 @@ interface SolarSystemViewportProps {
   recenterSignal: number;
   zoomSignal: ZoomSignal | null;
   orbitNudgeSignal: OrbitNudgeSignal | null;
+  epochJumpSignal: EpochJumpSignal | null;
   onSelectBody: (bodyId: string) => void;
+  onSelectSpacecraft: (spacecraftId: SpacecraftId) => void;
   onHoverBody: (bodyId: string | null) => void;
   onRequestReset: () => void;
   onDateUpdate: (elapsedDays: number) => void;
@@ -43,6 +57,7 @@ declare global {
 
 export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
   config,
+  initialElapsedDays,
   language,
   dict,
   isLimMode,
@@ -52,7 +67,9 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
   recenterSignal,
   zoomSignal,
   orbitNudgeSignal,
+  epochJumpSignal,
   onSelectBody,
+  onSelectSpacecraft,
   onHoverBody,
   onRequestReset,
   onDateUpdate,
@@ -60,18 +77,38 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const controllerRef = useRef<SolarSystemSceneController | null>(null);
-  const callbacksRef = useRef({onSelectBody, onHoverBody, onRequestReset, onDateUpdate});
+  const callbacksRef = useRef({
+    onSelectBody,
+    onSelectSpacecraft,
+    onHoverBody,
+    onRequestReset,
+    onDateUpdate,
+  });
   const initialConfigRef = useRef(config);
+  const initialElapsedDaysRef = useRef(initialElapsedDays);
+  const latestEpochJumpRef = useRef<EpochJumpSignal | null>(epochJumpSignal);
   const selectedBodyIdRef = useRef(config.selectedBodyId);
+  const selectedSpacecraftIdRef = useRef(config.selectedSpacecraftId);
   selectedBodyIdRef.current = config.selectedBodyId;
+  selectedSpacecraftIdRef.current = config.selectedSpacecraftId;
+  latestEpochJumpRef.current = epochJumpSignal;
 
   const [isReady, setIsReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
   const [labels, setLabels] = useState<readonly ProjectedLabel[]>([]);
+  const [spacecraftLabels, setSpacecraftLabels] = useState<
+    readonly ProjectedSpacecraftLabel[]
+  >([]);
 
   useEffect(() => {
-    callbacksRef.current = {onSelectBody, onHoverBody, onRequestReset, onDateUpdate};
-  }, [onSelectBody, onHoverBody, onRequestReset, onDateUpdate]);
+    callbacksRef.current = {
+      onSelectBody,
+      onSelectSpacecraft,
+      onHoverBody,
+      onRequestReset,
+      onDateUpdate,
+    };
+  }, [onSelectBody, onSelectSpacecraft, onHoverBody, onRequestReset, onDateUpdate]);
 
   // Dynamically import and mount Babylon.js engine and scene strictly once
   // so React UI paints immediately without waiting for the 3D engine chunk
@@ -85,16 +122,23 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
     void import('../engine/solarSystemScene')
       .then(({SolarSystemSceneController: SceneController}) => {
         if (cancelled) return;
-        controller = new SceneController(canvas, initialConfigRef.current, {
-          onSelectBody: (id) => callbacksRef.current.onSelectBody(id),
-          onHoverBody: (id) => callbacksRef.current.onHoverBody(id),
-          onRequestReset: () => callbacksRef.current.onRequestReset(),
-          onDateUpdate: (days) => callbacksRef.current.onDateUpdate(days),
-          onLabelsProject: (projected) => setLabels(projected),
-          onReady: () => setIsReady(true),
-          onContextLost: () => setWebglError(true),
-          onContextRestored: () => setWebglError(false),
-        });
+        controller = new SceneController(
+          canvas,
+          initialConfigRef.current,
+          {
+            onSelectBody: (id) => callbacksRef.current.onSelectBody(id),
+            onSelectSpacecraft: (id) => callbacksRef.current.onSelectSpacecraft(id),
+            onHoverBody: (id) => callbacksRef.current.onHoverBody(id),
+            onRequestReset: () => callbacksRef.current.onRequestReset(),
+            onDateUpdate: (days) => callbacksRef.current.onDateUpdate(days),
+            onLabelsProject: (projected) => setLabels(projected),
+            onSpacecraftLabelsProject: (projected) => setSpacecraftLabels(projected),
+            onReady: () => setIsReady(true),
+            onContextLost: () => setWebglError(true),
+            onContextRestored: () => setWebglError(false),
+          },
+          latestEpochJumpRef.current?.elapsedDays ?? initialElapsedDaysRef.current,
+        );
         controllerRef.current = controller;
         // Apply any config updates that occurred while the 3D chunk was streaming
         controller.updateConfig(initialConfigRef.current);
@@ -139,10 +183,14 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
     }
   }, [resetSignal]);
 
-  // Handle explicit recenter trigger on currently selected body
+  // Handle explicit recenter trigger on currently selected body or spacecraft
   useEffect(() => {
-    if (recenterSignal > 0 && selectedBodyIdRef.current) {
-      controllerRef.current?.focusBody(selectedBodyIdRef.current);
+    if (recenterSignal > 0) {
+      if (selectedBodyIdRef.current) {
+        controllerRef.current?.focusBody(selectedBodyIdRef.current);
+      } else if (selectedSpacecraftIdRef.current) {
+        controllerRef.current?.focusSpacecraft(selectedSpacecraftIdRef.current);
+      }
     }
   }, [recenterSignal]);
 
@@ -159,6 +207,13 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
       controllerRef.current?.nudgeOrbit(orbitNudgeSignal.deltaAlpha, orbitNudgeSignal.deltaBeta);
     }
   }, [orbitNudgeSignal]);
+
+  // Handle explicit astronomical epoch / UTC date jumps
+  useEffect(() => {
+    if (epochJumpSignal && epochJumpSignal.seq > 0) {
+      controllerRef.current?.setElapsedDays(epochJumpSignal.elapsedDays);
+    }
+  }, [epochJumpSignal]);
 
   // Unified non-passive wheel, trackpad pinch, & 2-finger touch pinch handlers on the viewport wrapper
   // so zooming works smoothly whether pointer is over canvas OR over a floating body label
@@ -324,6 +379,39 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
               </button>
             );
           })}
+
+          {config.overlays.showSpacecraft &&
+            spacecraftLabels.map((label) => {
+              if (!label.visible) return null;
+              const probe = SPACECRAFT_BY_ID.get(label.id);
+              if (!probe) return null;
+              const isSelected = config.selectedSpacecraftId === label.id;
+
+              return (
+                <button
+                  key={`probe-${label.id}`}
+                  type="button"
+                  data-spacecraft-id={label.id}
+                  data-testid={`spacecraft-label-${label.id}`}
+                  onClick={() => onSelectSpacecraft(label.id)}
+                  style={{
+                    transform: `translate3d(${label.x}px, ${label.y}px, 0) translate(-50%, -100%)`,
+                  }}
+                  className={`pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-sans transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                    isSelected
+                      ? 'bg-[#091426]/95 text-sky-100 ring-1 ring-sky-400/80 font-semibold shadow-lg'
+                      : 'bg-[#070E1C]/88 text-slate-200 border border-slate-600/60 hover:border-sky-400/70 hover:text-white'
+                  } ${isLimMode ? 'text-xs font-semibold' : 'text-[11px] font-medium'}`}
+                >
+                  <span
+                    className="h-1.5 w-1.5 shrink-0 rotate-45 rounded-[1px]"
+                    style={{backgroundColor: probe.accentColor}}
+                    aria-hidden="true"
+                  />
+                  <span>{probe.name[language]}</span>
+                </button>
+              );
+            })}
         </div>
       )}
 

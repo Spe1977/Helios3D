@@ -8,8 +8,8 @@ import {
   evaluateQuizPick,
 } from './quizEngine';
 
-test('Quiz Data — all 12 missions reference valid celestial bodies with full IT/EN prompts, hints & explanations', () => {
-  assert.equal(QUIZ_QUESTIONS.length, 12);
+test('Quiz Data — all 15 missions reference valid celestial bodies with full IT/EN prompts, hints & explanations', () => {
+  assert.equal(QUIZ_QUESTIONS.length, 15);
   const seenIds = new Set<string>();
 
   for (const q of QUIZ_QUESTIONS) {
@@ -20,6 +20,11 @@ test('Quiz Data — all 12 missions reference valid celestial bodies with full I
     assert.ok(q.hint.it.length > 10 && q.hint.en.length > 10);
     assert.ok(q.explanation.it.length > 15 && q.explanation.en.length > 15);
   }
+
+  const targets = new Set(QUIZ_QUESTIONS.map((q) => q.targetBodyId));
+  assert.ok(targets.has('vesta'));
+  assert.ok(targets.has('comet_67p'));
+  assert.ok(targets.has('iapetus'));
 });
 
 test('Quiz Engine — evaluates wrong answers, tracks retries, and preserves score until right body is picked', () => {
@@ -72,7 +77,7 @@ test('Quiz Engine — prevents duplicate points on repeated clicks and resets hi
   assert.equal(next.lastPickedBodyId, null);
 });
 
-test('Quiz Engine — completes cleanly after all 12 missions, ignores post-completion clicks, and preserves bestScore on restart', () => {
+test('Quiz Engine — completes cleanly after all 15 missions, ignores post-completion clicks, and preserves bestScore on restart', () => {
   let state = createInitialQuizState(2);
 
   for (let i = 0; i < QUIZ_QUESTIONS.length; i++) {

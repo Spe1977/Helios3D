@@ -23,23 +23,24 @@
 
 ## Funzionalità principali
 
-### 27 Corpi Celesti Verificati (NASA / JPL / ESA / IAU)
-- **1 Stella:** Sole (fotosfera granulata animata e doppia corona solare)
-- **8 Pianeti principali:** Mercurio, Venere, Terra (strato nuvoloso rotante indipendente e scattering atmosferico di Rayleigh), Marte, Giove (Grande Macchia Rossa e anello di polveri), Saturno (anelli C/B/A con divisione di Cassini ed Encke), Urano (inclinazione assiale di 97,8° e anelli verticali), Nettuno
-- **12 Lune protagoniste:** Luna, Fobos, Deimos, Io, Europa, Ganimede, Callisto, Titano, Encelado, Miranda, Tritone (orbita retrograda), Caronte — con cadenza orbitale visiva calibrata per mantenerle sempre osservabili e facilmente selezionabili
-- **4 Pianeti nani:** Cerere (Fascia principale), Plutone (cuore di Tombaugh Regio e orbita inclinata), Haumea (ellissoide a rotazione rapida con anello), Eris
-- **2 Mondi esterni speciali:** Arrokoth (binario a contatto nella Fascia di Kuiper visitato da *New Horizons*) e Cometa di Halley (orbita retrograda eccentrica e doppia coda ionica/polveri anti-solare sfumata)
+### 32 Corpi Celesti Verificati + 4 Sonde Storiche (NASA / JPL / ESA / IAU)
+- **1 Stella:** Sole (convezione fotosferica animata in shader GLSL, oscuramento al bordo quadratica e doppia corona solare)
+- **8 Pianeti principali:** Mercurio, Venere, Terra (strato nuvoloso rotante indipendente, scattering atmosferico di Rayleigh e luci urbane procedurali sul lato notturno), Marte, Giove (Grande Macchia Rossa e anello di polveri), Saturno (anelli C/B/A con divisione di Cassini ed Encke più ombre analitiche GLSL pianeta↔anelli), Urano (inclinazione assiale di 97,8° e sistema equatoriale verticale), Nettuno
+- **14 Lune protagoniste:** Luna, Fobos, Deimos, Io, Europa, Ganimede, Callisto, Titano, Encelado, Giapeto (dicotomia bicolore di Cassini Regio), Miranda, Titania, Tritone (orbita retrograda), Caronte — con blocco mareale sincrono reale, piani orbitali equatoriali, baricentro binario Plutone–Caronte e cadenza visiva ordinata e selezionabile
+- **5 Pianeti nani:** Cerere, Plutone (Tombaugh Regio e baricentro binario), Haumea (ellissoide triassiale con anello), Makemake, Eris
+- **4 Corpi minori:** 4 Vesta (protopianeta differenziato con *Divalia Fossae* e *Rheasilvia*), Arrokoth (binario a contatto della Fascia di Kuiper), Cometa di Halley e Cometa 67P/Churyumov–Gerasimenko (nucleo bilobato, doppia coda ionica/polveri anti-solare con sfumatura radiale morbida ai bordi)
+- **4 Sonde spaziali storiche offline-first:** *Voyager 1*, *Voyager 2*, *New Horizons* e *Parker Solar Probe* — traiettorie 3D opzionali, visibilità vincolata alla data di lancio, telemetria istantanea Sole/Terra e traguardi storici cliccabili
 
-### Atlante Astronomico di Studio e Strumenti Interattivi
-- **Sezione Atlante per tutti i 27 corpi:** storia della formazione, destino cosmico a lungo termine, sezione interattiva a strati della struttura interna, composizione di atmosfera/superficie/nucleo, missioni spaziali storiche e attive e sintesi di studio verificate su fonti NASA/ESA/JPL.
-- **Doppia Scala:** passaggio fluido e animato tra vista **Esplorazione** e **Scala reale** proporzionale ai diametri planetari.
-- **Navigazione 3D di precisione:** zoom multi-corpo su qualsiasi pianeta o luna (rotella mouse, trackpad, pinch a 2 dita su smartphone, tasti `+`/`-`), sensibilità adattiva alla distanza, evidenziazione delle orbite al passaggio del cursore, doppio clic per avvicinarsi o ripristinare la vista, **Modalità Cinema** (`H`) e scorrimento rapido tra corpi (`[` / `]`).
-- **Livelli visivi:** orbite kepleriane lisce campionate in anomalia eccentrica, etichette anti-sovrapposizione cliccabili, Fascia principale degli Asteroidi e Fascia di Kuiper (instancing GPU `ThinInstance`), Zona Abitabile (*Goldilocks Zone*) e visibilità lune.
-- **Calcolatore "Se fossi lì":** peso sul corpo celeste, età locale, tempo di percorrenza della luce solare e durata del viaggio in aereo o sonda spaziale.
+### Effemeridi Reali J2000, Atlante Astronomico e Strumenti Interattivi
+- **Motore Fisico J2000 & Orologio Astronomico:** 17 corpi eliocentri propagati da elementi kepleriani NASA/JPL J2000 e SBDB con tassi secolari; avvio alla data e ora UTC corrente (`Date.now()`) e salto istantaneo tra il `1800` e il `2200` o verso epoche storiche (*J2000*, *Congiunzione 2020*, *Halley 1986*, *Halley 2061*).
+- **Telemetria Live & Atlante (tutti i 32 corpi):** distanze istantanee da Sole e Terra in UA e M km, tempo-luce dalla Terra, velocità orbitale *vis-viva*, anomalia vera, sezione interattiva a strati della struttura interna, storia/destino cosmico e missioni verificate.
+- **Doppia Scala:** passaggio fluido e animato tra vista **Esplorazione** e **Scala reale** proporzionale ai diametri planetari (con eccentricità reali in Scala reale).
+- **Navigazione 3D di precisione & Overlay adattivi:** zoom multi-corpo (rotella, trackpad, pinch a 2 dita su smartphone, `+`/`-`), **Modalità Cinema** (`H`), scorrimento rapido (`[`/`]`) e livelli opzionali per **Assi polari**, **Apsidi (`q`, `Q`) e nodi (`☊`, `☋`)** con scaling adattivo alla distanza camera, **Griglia eclittica J2000 (`♈ 0°`)** e **Sonde storiche**.
+- **Calcolatore "Se fossi lì":** peso sul corpo celeste, età locale e tempo-luce/durata viaggio reale alla data simulata tra la Terra e il corpo scelto.
 - **Confronto affiancato:** grafico SVG proporzionale ombreggiato e tabella comparativa completa tra due corpi celesti qualsiasi.
-- **Quiz Esploratore 3D:** 12 missioni bilingui da risolvere cliccando direttamente sui corpi nel modello 3D, con salvataggio locale del record.
+- **Quiz Esploratore 3D:** 15 missioni bilingui da risolvere cliccando direttamente sui corpi nel modello 3D, con salvataggio locale del record.
 - **Bilingue (IT / EN) e Modalità LIM:** cambio lingua istantaneo Italiano/Inglese e tipografia potenziata per schermi d'aula.
-- **PWA 100% Offline-First:** texture HD procedurali generate su Canvas (nessuna dipendenza da URL esterni fragili), Service Worker Workbox, icone conformi (`192×192`, `512×512`, maskable, `180×180` iOS), prompt di installazione integrato e indicatore offline.
+- **PWA 100% Offline-First:** texture HD procedurali su Canvas e shader GLSL custom (zero richieste HTTP esterne o URL remoti), Service Worker Workbox, icone conformi (`192×192`, `512×512`, maskable, `180×180` iOS), prompt di installazione integrato e indicatore offline.
 
 ---
 
@@ -60,19 +61,19 @@
 ## Stack Tecnologico e Architettura
 
 - **Interfaccia e Stato:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons
-- **Motore 3D:** Babylon.js 9 (moduli ES tree-shaken, tone mapping filmico ACES, stelle e fasce asteroidali via GPU `ThinInstance`, texture procedurali HD)
+- **Motore 3D:** Babylon.js 9 (moduli ES tree-shaken, tone mapping filmico ACES, shader GLSL adattivi e `MaterialPluginBase`, stelle e fasce asteroidali via GPU `ThinInstance`, texture procedurali HD)
 - **Build e PWA:** Vite 8, `vite-plugin-pwa` v2 (Workbox)
-- **Test automatici:** Runner nativo Node.js (`node:test` con `tsx`) — oltre 40 test automatici su meccanica orbitale, doppia scala, veridicità dati Atlante, matematica camera/zoom, motore quiz e integrità PWA/repository
+- **Test automatici:** Runner nativo Node.js (`node:test` con `tsx`) — 71 test automatici su 8 suite dedicati a effemeridi J2000, fisica degli shader, traiettorie sonde storiche, meccanica orbitale, doppia scala, dati Atlante, matematica camera/zoom, motore quiz e integrità PWA/repository
 
 ```text
 ├── .github/                  # Workflow CI, deploy Cloudflare Workers, Dependabot e template Issue/PR
 ├── public/                   # Icone PWA (SVG, PNG 192/512/maskable, Apple touch) e _headers Cloudflare
 ├── src/
-│   ├── components/           # Componenti React modulari (Viewport, TopBar, Catalog, Inspector, Atlas, Dock, Quiz)
-│   ├── data/                 # Catalogo verificato dei 27 corpi, Atlante di studio, Quiz e i18n IT/EN
-│   ├── engine/               # Controller scena Babylon.js e generatori procedurali di texture HD
-│   ├── types/                # Modelli di dominio TypeScript rigorosi
-│   └── utils/                # Matematica orbitale, camera, helper Atlante, Quiz e suite di test
+│   ├── components/           # Componenti React modulari (Viewport, TopBar, Catalog, Inspector, Spacecraft, Atlas, Dock, Quiz)
+│   ├── data/                 # Catalogo verificato dei 32 corpi, effemeridi J2000 (17), 4 sonde storiche, Atlante (32/32), Quiz (15) e i18n IT/EN
+│   ├── engine/               # Controller scena Babylon.js, dinamica, overlay 3D, shader GLSL, overlay sonde e texture procedurali
+│   ├── types/                # Modelli di dominio TypeScript rigorosi (`strict: true`)
+│   └── utils/                # Matematica effemeridi, astronomia, shader, sonde, camera, Atlante, Quiz e 71 test automatici
 ├── index.html                # Entry point HTML con metadati SEO, OpenGraph e PWA
 ├── vite.config.ts            # Configurazione Vite + Tailwind + VitePWA
 └── wrangler.jsonc            # Configurazione Cloudflare Workers Static Assets (SPA)

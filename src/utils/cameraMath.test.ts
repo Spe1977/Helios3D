@@ -20,7 +20,7 @@ import {
   type ScreenBodyCandidate,
 } from './cameraMath';
 
-test('Camera Limits — every one of the 27 celestial bodies gets safe non-clipping zoom bounds in both scale modes', () => {
+test('Camera Limits — every one of the 32 celestial bodies gets safe non-clipping zoom bounds in both scale modes', () => {
   for (const mode of ['exploration', 'proportional'] as const) {
     for (const body of SOLAR_SYSTEM_BODIES) {
       const limits = computeCameraLimits(body, mode);
@@ -368,14 +368,14 @@ test('Adaptive Control Sensitivities — scales panning smoothly with camera rad
   assert.ok(Number.isFinite(safe.panningSensibility) && safe.panningSensibility >= 18);
 });
 
-test('Multi-Touch Tap Guard & Circular Body Stepping — prevents post-pinch misfires and wraps cleanly across all 27 bodies', () => {
+test('Multi-Touch Tap Guard & Circular Body Stepping — prevents post-pinch misfires and wraps cleanly across all 32 bodies', () => {
   // Suppresses stray single-finger lift within 260ms after 2-finger pinch ends
   assert.equal(isMultiTouchTapSuppressed(1120, 1000, 260), true);
   assert.equal(isMultiTouchTapSuppressed(1320, 1000, 260), false);
   assert.equal(isMultiTouchTapSuppressed(1000, 0, 260), false);
 
   const ids = SOLAR_SYSTEM_BODIES.map((b) => b.id);
-  assert.equal(ids.length, 27);
+  assert.equal(ids.length, 32);
   assert.equal(stepCatalogBodyId(ids, null, 1), ids[0]);
   assert.equal(stepCatalogBodyId(ids, null, -1), ids[ids.length - 1]);
   assert.equal(stepCatalogBodyId(ids, ids[0], 1), ids[1]);

@@ -193,4 +193,52 @@ export const QUIZ_QUESTIONS: readonly QuizQuestion[] = [
       en: 'Halley’s Comet (1P/Halley) orbits every 75–76 years and is the only short-period comet regularly visible to the naked eye.',
     },
   },
+  {
+    id: 'q-vesta-dawn',
+    targetBodyId: 'vesta',
+    prompt: {
+      it: 'Individua il grande asteroide differenziato della Fascia principale, visitato dalla sonda NASA Dawn e fonte delle meteoriti HED cadute sulla Terra.',
+      en: 'Locate the large differentiated Asteroid Belt protoplanet visited by NASA’s Dawn spacecraft and source of Earth’s HED meteorites.',
+    },
+    hint: {
+      it: 'Orbita tra Marte e Cerere e al polo sud ospita l’enorme cratere Rheasilvia.',
+      en: 'It orbits between Mars and Ceres and hosts the giant south-polar Rheasilvia basin.',
+    },
+    explanation: {
+      it: '4 Vesta possiede un vero nucleo metallico, un mantello e una crosta basaltica come i pianeti rocciosi ed è stata mappata da NASA Dawn nel 2011–2012.',
+      en: '4 Vesta has an iron-nickel core, silicate mantle, and basaltic crust like rocky planets, mapped up close by NASA’s Dawn in 2011–2012.',
+    },
+  },
+  {
+    id: 'q-comet-67p-rosetta',
+    targetBodyId: 'comet_67p',
+    prompt: {
+      it: 'Trova la cometa dal nucleo bilobato a "paperella" su cui nel 2014 ESA Rosetta ha fatto atterrare il lander Philae.',
+      en: 'Find the rubber-duck bilobed comet orbited by ESA’s Rosetta spacecraft and visited by the Philae lander in 2014.',
+    },
+    hint: {
+      it: 'È la seconda cometa periodica del modello, con un’orbita ellittica di 6,4 anni tra ~1,24 e ~5,68 UA.',
+      en: 'It is the second periodic comet in the model, orbiting every 6.4 years between ~1.24 and ~5.68 AU.',
+    },
+    explanation: {
+      it: 'La Cometa 67P/Churyumov–Gerasimenko (densità 533 kg/m³) è stata accompagnata da Rosetta attraverso il perielio dell’agosto 2015.',
+      en: 'Comet 67P/Churyumov–Gerasimenko (533 kg/m³ bulk density) was escorted by ESA’s Rosetta through its August 2015 perihelion.',
+    },
+  },
+  {
+    id: 'q-iapetus-dichotomy',
+    targetBodyId: 'iapetus',
+    prompt: {
+      it: 'Seleziona la celebre luna bicolore di Saturno: un emisfero è scuro come carbone e l’altro brilla di ghiaccio bianco, divisi da una cresta equatoriale alta 20 km.',
+      en: 'Select Saturn’s famous two-toned moon with one coal-dark hemisphere and one snow-bright side split by a 20 km equatorial ridge.',
+    },
+    hint: {
+      it: 'È la luna più esterna di Saturno inclusa nel modello e fu scoperta da Cassini nel 1671.',
+      en: 'It is the outermost Saturnian moon in the model, discovered by Cassini in 1671.',
+    },
+    explanation: {
+      it: 'Giapeto mostra la dicotomia tra Cassini Regio (polvere scura raccolta nello spazio) e Roncevaux Terra, amplificata dalla sublimazione solare.',
+      en: 'Iapetus displays a stark contrast between dark Cassini Regio and bright Roncevaux Terra amplified by solar thermal ice segregation.',
+    },
+  },
 ];

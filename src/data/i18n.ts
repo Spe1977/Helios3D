@@ -131,6 +131,47 @@ export interface Dictionary {
   readonly pageTitle: string;
   readonly emptySearchTitle: string;
   readonly emptySearchReset: string;
+  readonly epochPickerLabel: string;
+  readonly epochPickerTitle: string;
+  readonly epochDateLabel: string;
+  readonly epochTodayLive: string;
+  readonly epochPresetsTitle: string;
+  readonly epochPresetJ2000: string;
+  readonly epochPresetConjunction2020: string;
+  readonly epochPresetHalley1986: string;
+  readonly epochPresetHalley2061: string;
+  readonly liveTelemetryTitle: string;
+  readonly telemetrySunDistance: string;
+  readonly telemetryEarthDistance: string;
+  readonly telemetryEarthLightTime: string;
+  readonly telemetrySunLightTime: string;
+  readonly telemetryOrbitalSpeed: string;
+  readonly telemetryTrueAnomaly: string;
+  readonly telemetryHostReference: string;
+  readonly experienceCurrentDistance: string;
+  readonly astroOverlaysTrigger: string;
+  readonly astroOverlaysTitle: string;
+  readonly toggleAxialPoles: string;
+  readonly toggleAxialPolesDesc: string;
+  readonly toggleApsidesNodes: string;
+  readonly toggleApsidesNodesDesc: string;
+  readonly toggleEclipticGrid: string;
+  readonly toggleEclipticGridDesc: string;
+  readonly toggleSpacecraft: string;
+  readonly toggleSpacecraftDesc: string;
+  readonly spacecraftPanelTitle: string;
+  readonly spacecraftAgencyLabel: string;
+  readonly spacecraftLaunchDateLabel: string;
+  readonly spacecraftStatusActive: string;
+  readonly spacecraftStatusInterstellar: string;
+  readonly spacecraftStatusPreLaunch: string;
+  readonly spacecraftPreLaunchNote: string;
+  readonly spacecraftJumpToLaunch: string;
+  readonly spacecraftMilestonesTitle: string;
+  readonly spacecraftMilestoneJumpHint: string;
+  readonly spacecraftSpeedLabel: string;
+  readonly spacecraftQuickSelectLabel: string;
+  readonly spacecraftSourceLabel: string;
 }
 
 export const DICTIONARY: Record<Language, Dictionary> = {
@@ -155,7 +196,7 @@ export const DICTIONARY: Record<Language, Dictionary> = {
       planets: 'Pianeti',
       moons: 'Lune',
       dwarfs: 'Pianeti nani',
-      kuiper_comets: 'Kuiper e Comete',
+      kuiper_comets: 'Corpi minori',
     },
     categoryLabels: {
       star: 'Stella',
@@ -163,6 +204,7 @@ export const DICTIONARY: Record<Language, Dictionary> = {
       gas_giant: 'Gigante gassoso',
       ice_giant: 'Gigante ghiacciato',
       dwarf_planet: 'Pianeta nano',
+      asteroid: 'Asteroide',
       moon: 'Luna',
       kuiper_object: 'Oggetto Fascia di Kuiper',
       comet: 'Cometa periodica',
@@ -284,6 +326,47 @@ export const DICTIONARY: Record<Language, Dictionary> = {
     pageTitle: 'Helios 3D — Sistema Solare Interattivo',
     emptySearchTitle: 'Nessun corpo celeste trovato',
     emptySearchReset: 'Ripristina filtri',
+    epochPickerLabel: 'Seleziona data ed epoca astronomica',
+    epochPickerTitle: 'Epoca astronomica (UTC)',
+    epochDateLabel: 'Data UTC',
+    epochTodayLive: 'Oggi (Live)',
+    epochPresetsTitle: 'Epoche storiche',
+    epochPresetJ2000: 'J2000',
+    epochPresetConjunction2020: 'Congiunzione 2020',
+    epochPresetHalley1986: 'Halley 1986',
+    epochPresetHalley2061: 'Halley 2061',
+    liveTelemetryTitle: 'Telemetria live',
+    telemetrySunDistance: 'Distanza dal Sole',
+    telemetryEarthDistance: 'Distanza dalla Terra',
+    telemetryEarthLightTime: 'Tempo-luce dalla Terra',
+    telemetrySunLightTime: 'Luce dal Sole',
+    telemetryOrbitalSpeed: 'Velocità orbitale',
+    telemetryTrueAnomaly: 'Anomalia vera',
+    telemetryHostReference: 'Stato eliocentrico riferito a',
+    experienceCurrentDistance: 'Distanza reale alla data',
+    astroOverlaysTrigger: 'Strumenti',
+    astroOverlaysTitle: 'Overlay astronomici',
+    toggleAxialPoles: 'Assi polari',
+    toggleAxialPolesDesc: 'Assi di rotazione e marcatori Polo Nord',
+    toggleApsidesNodes: 'Apsidi e nodi',
+    toggleApsidesNodesDesc: 'Perielio q, Afelio Q e nodi ☊ ☋ del corpo selezionato',
+    toggleEclipticGrid: 'Griglia eclittica',
+    toggleEclipticGridDesc: 'Piano J2000 con direzione Equinozio ♈ 0°',
+    toggleSpacecraft: 'Sonde storiche',
+    toggleSpacecraftDesc: 'Voyager 1/2, New Horizons e Parker Solar Probe',
+    spacecraftPanelTitle: 'Sonda spaziale storica',
+    spacecraftAgencyLabel: 'Agenzia',
+    spacecraftLaunchDateLabel: 'Lancio UTC',
+    spacecraftStatusActive: 'Attiva',
+    spacecraftStatusInterstellar: 'Spazio interstellare',
+    spacecraftStatusPreLaunch: 'Pre-lancio',
+    spacecraftPreLaunchNote: 'Alla data simulata questa sonda non è ancora stata lanciata nello spazio.',
+    spacecraftJumpToLaunch: 'Vai alla data di lancio',
+    spacecraftMilestonesTitle: 'Traguardi storici',
+    spacecraftMilestoneJumpHint: 'Tocca un traguardo per saltare alla data esatta del sorvolo',
+    spacecraftSpeedLabel: 'Velocità eliocentrica',
+    spacecraftQuickSelectLabel: 'Seleziona sonda',
+    spacecraftSourceLabel: 'Effemeridi di riferimento',
   },
   en: {
     appTitle: 'Helios 3D',
@@ -306,7 +389,7 @@ export const DICTIONARY: Record<Language, Dictionary> = {
       planets: 'Planets',
       moons: 'Moons',
       dwarfs: 'Dwarf Planets',
-      kuiper_comets: 'Kuiper & Comets',
+      kuiper_comets: 'Small Bodies',
     },
     categoryLabels: {
       star: 'Star',
@@ -314,6 +397,7 @@ export const DICTIONARY: Record<Language, Dictionary> = {
       gas_giant: 'Gas Giant',
       ice_giant: 'Ice Giant',
       dwarf_planet: 'Dwarf Planet',
+      asteroid: 'Asteroid',
       moon: 'Moon',
       kuiper_object: 'Kuiper Belt Object',
       comet: 'Periodic Comet',
@@ -435,5 +519,46 @@ export const DICTIONARY: Record<Language, Dictionary> = {
     pageTitle: 'Helios 3D — Interactive Solar System',
     emptySearchTitle: 'No celestial bodies found',
     emptySearchReset: 'Reset filters',
+    epochPickerLabel: 'Select astronomical date and epoch',
+    epochPickerTitle: 'Astronomical Epoch (UTC)',
+    epochDateLabel: 'UTC Date',
+    epochTodayLive: 'Today (Live)',
+    epochPresetsTitle: 'Historical epochs',
+    epochPresetJ2000: 'J2000',
+    epochPresetConjunction2020: '2020 Conjunction',
+    epochPresetHalley1986: 'Halley 1986',
+    epochPresetHalley2061: 'Halley 2061',
+    liveTelemetryTitle: 'Live Telemetry',
+    telemetrySunDistance: 'Distance from Sun',
+    telemetryEarthDistance: 'Distance from Earth',
+    telemetryEarthLightTime: 'Light time from Earth',
+    telemetrySunLightTime: 'Sunlight travel time',
+    telemetryOrbitalSpeed: 'Orbital speed',
+    telemetryTrueAnomaly: 'True anomaly',
+    telemetryHostReference: 'Heliocentric state via',
+    experienceCurrentDistance: 'Real distance at date',
+    astroOverlaysTrigger: 'Tools',
+    astroOverlaysTitle: 'Astronomical overlays',
+    toggleAxialPoles: 'Axial poles',
+    toggleAxialPolesDesc: 'Rotation axes & North Pole markers',
+    toggleApsidesNodes: 'Apsides & nodes',
+    toggleApsidesNodesDesc: 'Perihelion q, Aphelion Q & nodes ☊ ☋ of selected body',
+    toggleEclipticGrid: 'Ecliptic grid',
+    toggleEclipticGridDesc: 'J2000 plane with Vernal Equinox ♈ 0°',
+    toggleSpacecraft: 'Historic probes',
+    toggleSpacecraftDesc: 'Voyager 1/2, New Horizons & Parker Solar Probe',
+    spacecraftPanelTitle: 'Historic Spacecraft',
+    spacecraftAgencyLabel: 'Agency',
+    spacecraftLaunchDateLabel: 'Launch UTC',
+    spacecraftStatusActive: 'Active',
+    spacecraftStatusInterstellar: 'Interstellar space',
+    spacecraftStatusPreLaunch: 'Pre-launch',
+    spacecraftPreLaunchNote: 'This spacecraft had not launched yet at the simulated UTC date.',
+    spacecraftJumpToLaunch: 'Jump to launch date',
+    spacecraftMilestonesTitle: 'Historic Milestones',
+    spacecraftMilestoneJumpHint: 'Select any milestone to jump directly to its UTC flyby date',
+    spacecraftSpeedLabel: 'Heliocentric speed',
+    spacecraftQuickSelectLabel: 'Select spacecraft',
+    spacecraftSourceLabel: 'Reference ephemeris',
   },
 };

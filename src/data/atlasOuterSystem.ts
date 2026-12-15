@@ -894,6 +894,105 @@ export const OUTER_SYSTEM_ATLAS: readonly CelestialAtlasEntry[] = [
     sources: ['NASA Enceladus Overview & Cassini Science', 'ESA Solar System Science'],
   },
   {
+    bodyId: 'iapetus',
+    age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
+    discoveryYear: {it: '1671', en: '1671'},
+    discoveredBy: {it: 'Giovanni Domenico Cassini', en: 'Giovanni Domenico Cassini'},
+    densityKgM3: 1088,
+    escapeVelocityKmS: 0.57,
+    history: {
+      formation: {
+        it: 'Nato ~4,5 miliardi di anni fa nella regione esterna del disco circumplanetario di Saturno, accumulando circa l’80% di ghiaccio d’acqua e il 20% di rocce silicatiche.',
+        en: 'Formed ~4.5 billion years ago in the outer reaches of Saturn’s circumplanetary disk from roughly 80% water ice and 20% rocky silicates.',
+      },
+      evolution: {
+        it: 'La rotazione sincrona portò l’emisfero anteriore a intercettare polvere scura espulsa dall’anello di Febe; assorbendo più luce solare, il ghiaccio sublimò e migrò verso l’emisfero posteriore luminoso (segregazione termica).',
+        en: 'Tidal locking caused its leading hemisphere to sweep up dark dust from Phoebe’s ring; warming in sunlight drove runaway ice sublimation toward the bright trailing side.',
+      },
+      futureFate: {
+        it: 'La sua orbita esterna a 3,56 milioni di km è stabile per miliardi di anni, mantenendo pressoché invariata la sua spettacolare dicotomia bianco-nera.',
+        en: 'Its wide 3.56 million km orbit will remain stable for billions of years, preserving its stark black-and-white dichotomy.',
+      },
+    },
+    structure: {
+      layers: [
+        {
+          id: 'rock_ice_core',
+          name: {it: 'Nucleo misto roccia-ghiaccio', en: 'Mixed Rock-Ice Core'},
+          radiusFraction: 0.45,
+          colorHex: '#64748B',
+          detail: {
+            it: 'Nucleo parzialmente differenziato di silicati idrati e ghiacci ad alta pressione.',
+            en: 'Partially differentiated interior of hydrated silicates and compressed ices.',
+          },
+        },
+        {
+          id: 'icy_mantle',
+          name: {it: 'Mantello rigido di ghiaccio d’acqua', en: 'Rigid Water-Ice Mantle'},
+          radiusFraction: 0.9,
+          colorHex: '#94A3B8',
+          detail: {
+            it: 'Spesso involucro freddo che conserva una forma leggermente schiacciata fossile di una rotazione iniziale più rapida.',
+            en: 'Thick, cold water-ice mantle preserving a fossil oblate bulge from faster primordial rotation.',
+          },
+        },
+        {
+          id: 'dichotomy_crust',
+          name: {it: 'Crosta dicotomica e cresta equatoriale', en: 'Dichotomous Crust & Equatorial Ridge'},
+          radiusFraction: 1.0,
+          colorHex: '#CBD5E1',
+          detail: {
+            it: 'Contrasto estremo tra la fuligginosa Cassini Regio (albedo 0,04) e le luminose distese ghiacciate di Roncevaux Terra (albedo 0,6).',
+            en: 'Sharp contrast between soot-dark Cassini Regio (albedo 0.04) and gleaming icy highlands of Roncevaux Terra (albedo 0.6).',
+          },
+        },
+      ],
+      core: {
+        it: 'Rocce silicatiche disperse o concentrate in un nucleo freddo a bassa densità media (1.088 kg/m³).',
+        en: 'Silicate rock concentrated toward a cold interior consistent with its low bulk density (1,088 kg/m³).',
+      },
+      surface: {
+        it: 'Divisa in due emisferi opposti e cinta lungo l’equatore da una catena montuosa alta fino a 20 km e larga 200 km.',
+        en: 'Split into black-and-white hemispheres and belted along the equator by a 20 km tall mountain ridge.',
+      },
+      atmosphere: {
+        it: 'Praticamente assente.',
+        en: 'Virtually airless.',
+      },
+      magneticField: {
+        it: 'Nessun campo magnetico intrinseco rilevato.',
+        en: 'No intrinsic magnetic field detected.',
+      },
+    },
+    missions: [
+      {
+        name: 'Voyager 1 & 2',
+        agency: 'NASA',
+        years: '1980–1981',
+        status: 'completed',
+        role: {
+          it: 'Confermarono a distanza la netta differenza di luminosità tra l’emisfero scuro e quello ghiacciato.',
+          en: 'Confirmed the dramatic brightness contrast between Iapetus’s dark leading and bright trailing hemispheres.',
+        },
+      },
+      {
+        name: 'Cassini',
+        agency: 'NASA / ESA / ASI',
+        years: '2004–2017',
+        status: 'completed',
+        role: {
+          it: 'Nel 2007 sorvolò Giapeto a 1.640 km scoprendo la cresta equatoriale alta 20 km e spiegando il meccanismo di segregazione termica.',
+          en: 'Flew 1,640 km past Iapetus in 2007, mapping its 20 km equatorial ridge and resolving the thermal ice-migration engine.',
+        },
+      },
+    ],
+    studyTakeaway: {
+      it: 'Giapeto è la "luna yin-yang" di Saturno: polvere scura catturata nello spazio e sublimazione solare hanno dipinto un emisfero nero carbone e uno bianco ghiaccio.',
+      en: 'Iapetus is Saturn’s yin-yang moon: infalling dark dust and runaway solar sublimation painted one side coal-black and the other snow-white.',
+    },
+    sources: ['NASA JPL Planetary Satellite Parameters', 'NASA/ESA Cassini Iapetus Science'],
+  },
+  {
     bodyId: 'uranus',
     age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
     discoveryYear: {it: '1781', en: '1781'},
@@ -1090,6 +1189,115 @@ export const OUTER_SYSTEM_ATLAS: readonly CelestialAtlasEntry[] = [
       en: 'Despite being only 472 km across, Miranda endured intense tidal geology that carved Verona Rupes — a 20 km tall ice cliff.',
     },
     sources: ['NASA Miranda Overview & JPL SSD', 'NASA Voyager 2 Archive'],
+  },
+  {
+    bodyId: 'titania',
+    age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
+    discoveryYear: {it: '1787', en: '1787'},
+    discoveredBy: {it: 'William Herschel', en: 'William Herschel'},
+    densityKgM3: 1711,
+    escapeVelocityKmS: 0.77,
+    history: {
+      formation: {
+        it: 'Formatasi ~4,5 miliardi di anni fa nella sub-nebulosa equatoriale di Urano dopo l’evento che inclinò il pianeta a 97,8°.',
+        en: 'Formed ~4.5 billion years ago within Uranus’s equatorial sub-nebula after the giant impact tilted the planet to 97.8°.',
+      },
+      evolution: {
+        it: 'Quando un possibile oceano profondo si congelò nel corso di miliardi di anni, l’espansione del ghiaccio spaccò la crosta creando enormi faglie distensive come Messina Chasmata.',
+        en: 'As a putative deep subsurface ocean froze over billions of years, expanding ice cracked its crust into giant rift canyons like Messina Chasmata.',
+      },
+      futureFate: {
+        it: 'Resterà ancorata in rotazione sincrona nel piano equatoriale di Urano, continuando a mostrare estati e inverni polari estremi di 42 anni.',
+        en: 'Will stay tidally locked in Uranus’s equatorial plane, enduring 42-year polar summers and winters for billions of years.',
+      },
+    },
+    structure: {
+      layers: [
+        {
+          id: 'rock_core',
+          name: {it: 'Nucleo roccioso denso', en: 'Dense Silicate Rock Core'},
+          radiusFraction: 0.65,
+          colorHex: '#64748B',
+          detail: {
+            it: 'Occupa circa due terzi del raggio (~520 km), spiegando la densità elevata di 1.711 kg/m³.',
+            en: 'Spans roughly two-thirds of the radius (~520 km), accounting for its high 1,711 kg/m³ bulk density.',
+          },
+        },
+        {
+          id: 'deep_brine',
+          name: {it: 'Strato profondo ghiaccio/ammoniaca', en: 'Deep Ice-Ammonia Boundary'},
+          radiusFraction: 0.78,
+          colorHex: '#38BDF8',
+          detail: {
+            it: 'Possibile sottile strato residuo di acqua salina arricchita di ammoniaca al confine tra nucleo e mantello.',
+            en: 'Possible thin residual liquid or ductile ammonia-water boundary layer between core and ice mantle.',
+          },
+        },
+        {
+          id: 'ice_mantle',
+          name: {it: 'Mantello di ghiaccio d’acqua', en: 'Water-Ice Mantle'},
+          radiusFraction: 0.94,
+          colorHex: '#94A3B8',
+          detail: {
+            it: 'Ghiaccio d’acqua compatto misto a composti di carbonio e azoto.',
+            en: 'Dense water-ice mantle mixed with carbon- and nitrogen-bearing volatiles.',
+          },
+        },
+        {
+          id: 'faulted_crust',
+          name: {it: 'Crosta fratturata (Messina Chasmata)', en: 'Faulted Crust (Messina Chasmata)'},
+          radiusFraction: 1.0,
+          colorHex: '#CBD5E1',
+          detail: {
+            it: 'Crosta grigio-ghiaccio attraversata da valli tettoniche profonde fino a 5 km e lunghi bacini come Gertrude.',
+            en: 'Greyish icy crust sliced by 5 km deep tectonic rifts and large impact basins such as Gertrude.',
+          },
+        },
+      ],
+      core: {
+        it: 'Nucleo roccioso esteso (~66% del raggio, ~58% della massa totale di Titania).',
+        en: 'Large rocky core (~66% of radius, ~58% of Titania’s total mass).',
+      },
+      surface: {
+        it: 'Meno cratereggiata di Oberon ma solcata da canyon lunghi fino a 1.500 km e scarpate alte chilometri.',
+        en: 'Less heavily cratered than Oberon, crisscrossed by 1,500 km long canyons and kilometer-high fault scarps.',
+      },
+      atmosphere: {
+        it: 'Esosfera stagionale estremamente tenue di anidride carbonica vicino al punto subsolare.',
+        en: 'Extremely tenuous seasonal carbon dioxide exosphere detected near subsolar latitudes.',
+      },
+      magneticField: {
+        it: 'Non rilevato da Voyager 2; un eventuale strato salino profondo potrebbe generare deboli firme indotte per future sonde.',
+        en: 'None detected by Voyager 2, though a deep brine layer could produce induced magnetic signatures for future orbiters.',
+      },
+    },
+    missions: [
+      {
+        name: 'Voyager 2',
+        agency: 'NASA',
+        years: '1986',
+        status: 'completed',
+        role: {
+          it: 'Sorvolò Titania a ~365.000 km fotografando circa il 40% della superficie e rivelando Messina Chasmata.',
+          en: 'Flew ~365,000 km past Titania, imaging ~40% of its surface and revealing the giant Messina Chasmata rift system.',
+        },
+      },
+      {
+        name: 'Uranus Orbiter and Probe',
+        agency: 'NASA',
+        years: '2030s–2040s',
+        status: 'planned',
+        role: {
+          it: 'Missione prioritaria del Decadal Survey dedicata a mappare l’emisfero nord di Titania e cercare oceani interni.',
+          en: 'Top-priority Decadal Survey flagship concept designed to map Titania’s northern hemisphere and probe for a subsurface ocean.',
+        },
+      },
+    ],
+    studyTakeaway: {
+      it: 'Titania è la regina delle lune di Urano: orbita allineata agli anelli inclinati a 97,8° e mostra cicatrici tettoniche gigantesche lasciate dal congelamento interno.',
+      en: 'Titania is Uranus’s largest moon, orbiting aligned with its 97.8° rings and scarred by global tectonic rifts left by interior freezing.',
+    },
+    sources: ['NASA JPL Planetary Satellite Parameters', 'NASA Voyager 2 Science'],
   },
   {
     bodyId: 'neptune',
@@ -1686,6 +1894,105 @@ export const OUTER_SYSTEM_ATLAS: readonly CelestialAtlasEntry[] = [
     sources: ['NASA New Horizons Science (2019–2024)', 'JPL Small-Body Database'],
   },
   {
+    bodyId: 'makemake',
+    age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
+    discoveryYear: {it: '2005', en: '2005'},
+    discoveredBy: {it: 'Mike Brown, Chad Trujillo e David Rabinowitz (Palomar)', en: 'Mike Brown, Chad Trujillo & David Rabinowitz (Palomar)'},
+    densityKgM3: 1700,
+    escapeVelocityKmS: 0.76,
+    history: {
+      formation: {
+        it: 'Formatosi ~4,5 miliardi di anni fa nella Fascia di Kuiper primordiale, fu spinto su un’orbita classica inclinata (29°) durante la riorganizzazione dei giganti esterni.',
+        en: 'Formed ~4.5 billion years ago in the outer protoplanetary disk and settled onto an inclined (29°) classical Kuiper Belt orbit.',
+      },
+      evolution: {
+        it: 'Privo di una grande luna come Caronte o di forte ritenzione atmosferica, ha perso gran parte dell’azoto volatile conservando però spessi ghiacci di metano ed etano irradiati dal Sole.',
+        en: 'Lacking a massive moon or permanent atmosphere, it lost much of its volatile nitrogen while retaining thick methane and ethane frosts reddened by solar UV.',
+      },
+      futureFate: {
+        it: 'Resterà su un’orbita stabile tra 38 e 53 UA per miliardi di anni, subendo variazioni termiche lente lungo il suo ciclo orbitale di 306 anni.',
+        en: 'Will remain on its stable 38–53 AU orbit for billions of years, experiencing gentle seasonal frost cycles every 306-year orbit.',
+      },
+    },
+    structure: {
+      layers: [
+        {
+          id: 'rock_core',
+          name: {it: 'Nucleo roccioso silicato', en: 'Silicate Rocky Core'},
+          radiusFraction: 0.62,
+          colorHex: '#78716C',
+          detail: {
+            it: 'Nucleo denso di rocce silicatiche con frazione rocciosa pari a circa due terzi della massa.',
+            en: 'Dense silicate core accounting for roughly two-thirds of Makemake’s total mass.',
+          },
+        },
+        {
+          id: 'water_ice_mantle',
+          name: {it: 'Mantello di ghiaccio d’acqua', en: 'Water-Ice Mantle'},
+          radiusFraction: 0.92,
+          colorHex: '#94A3B8',
+          detail: {
+            it: 'Spesso strato di ghiaccio d’acqua compatto tra il nucleo roccioso e i ghiacci superficiali.',
+            en: 'Thick structural shell of water ice separating the rocky interior from outer volatile frosts.',
+          },
+        },
+        {
+          id: 'methane_tholin_crust',
+          name: {it: 'Crosta di metano, etano e toline', en: 'Methane, Ethane & Tholin Crust'},
+          radiusFraction: 1.0,
+          colorHex: '#C97B5A',
+          detail: {
+            it: 'Grani centimetrici di metano congelato misti a composti organici rossastri (toline) responsabili della tinta bruno-rossiccia.',
+            en: 'Centimeter-scale frozen methane pellets blended with reddish tholin organics giving Makemake its warm hue.',
+          },
+        },
+      ],
+      core: {
+        it: 'Nucleo roccioso compatto che porta la densità stimata attorno a 1.700 kg/m³.',
+        en: 'Compact rocky interior supporting an estimated bulk density near 1,700 kg/m³.',
+      },
+      surface: {
+        it: 'Brillante (albedo ~0,81) ma nettamente arrossata da toline; possibili chiazze più scure e calde rilevate nell’infrarosso.',
+        en: 'Bright (albedo ~0.81) yet distinctly reddish from tholins, with infrared evidence of warmer localized dark patches.',
+      },
+      atmosphere: {
+        it: 'Praticamente assente su scala globale (confermato da occultazioni stellari del 2011), al più esalazioni locali al perielio.',
+        en: 'No permanent global atmosphere (ruled out by 2011 stellar occultations), at most localized frost vapor pockets.',
+      },
+      magneticField: {
+        it: 'Non atteso (mai visitato da sonde spaziali).',
+        en: 'Not expected (never visited by a spacecraft).',
+      },
+    },
+    missions: [
+      {
+        name: 'Hubble Space Telescope',
+        agency: 'NASA / ESA',
+        years: '2015–oggi',
+        status: 'active',
+        role: {
+          it: 'Nel 2016 individuò la piccola luna scura S/2015 (136472) 1, soprannominata MK 2, permettendo di stimare massa e orbita.',
+          en: 'Discovered Makemake’s small charcoal-dark moon MK 2 in 2016, unlocking improved mass and density estimates.',
+        },
+      },
+      {
+        name: 'James Webb Space Telescope',
+        agency: 'NASA / ESA / CSA',
+        years: '2022–oggi',
+        status: 'active',
+        role: {
+          it: 'Con gli spettrografi NIRSpec/MIRI ha misurato la composizione del metano e indizi di possibili processi termici o criovulcanici.',
+          en: 'Measured detailed methane isotope ratios and hints of surprising geochemical or cryovolcanic activity in the outer belt.',
+        },
+      },
+    ],
+    studyTakeaway: {
+      it: 'Makemake è il quinto pianeta nano ufficiale IAU: un mondo luminoso della Fascia di Kuiper avvolto di metano congelato e accompagnato dalla minuscola luna scura MK 2.',
+      en: 'Makemake completes the five official IAU dwarf planets — a bright, methane-frosted Kuiper Belt world orbited by the tiny dark moon MK 2.',
+    },
+    sources: ['NASA Solar System Exploration (Makemake)', 'IAU Minor Planet Center & JPL SSD'],
+  },
+  {
     bodyId: 'eris',
     age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
     discoveryYear: {it: '2005', en: '2005'},
@@ -1882,5 +2189,104 @@ export const OUTER_SYSTEM_ATLAS: readonly CelestialAtlasEntry[] = [
       en: 'Halley’s Comet proved comets obey Newton’s gravity and gave humanity — via ESA’s Giotto — our first close-up portrait of a primordial icy comet core.',
     },
     sources: ['ESA Giotto Mission Science', 'NASA JPL Small-Body Database (1P/Halley)'],
+  },
+  {
+    bodyId: 'comet_67p',
+    age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
+    discoveryYear: {it: '1969', en: '1969'},
+    discoveredBy: {it: 'Klim Churyumov e Svetlana Gerasimenko', en: 'Klim Churyumov & Svetlana Gerasimenko'},
+    densityKgM3: 533,
+    escapeVelocityKmS: 0.0009,
+    history: {
+      formation: {
+        it: 'Nata ~4,5 miliardi di anni fa nella regione transnettuniana come due planetesimi ghiacciati distinti che si unirono dolcemente a bassa velocità formando un nucleo bilobato.',
+        en: 'Born ~4.5 billion years ago in the trans-Neptunian disk as two separate icy planetesimals that gently merged at low speed into a contact binary.',
+      },
+      evolution: {
+        it: 'Un incontro ravvicinato con Giove nel 1959 ne modificò drasticamente l’orbita, abbassando il perielio da ~2,7 UA a ~1,24 UA e rendendola una cometa attiva della famiglia di Giove.',
+        en: 'A close encounter with Jupiter in 1959 dramatically altered its orbit, dropping perihelion from ~2.7 AU to ~1.24 AU as a Jupiter-family comet.',
+      },
+      futureFate: {
+        it: 'Le ripetute perturbazioni gioviane e l’intensa sublimazione al perielio (ogni 6,44 anni) continueranno a erodere i suoi strati esterni fino a frammentarla o esaurirne i ghiacci nei prossimi millenni.',
+        en: 'Repeated Jupiter encounters and intense perihelion outgassing every 6.44 years will gradually erode or fracture its volatile-rich nucleus over millennia.',
+      },
+    },
+    structure: {
+      layers: [
+        {
+          id: 'porous_lobes',
+          name: {it: 'Due lobi porosi di ghiaccio e silicati', en: 'Porous Bilobed Ice-Dust Core'},
+          radiusFraction: 0.78,
+          colorHex: '#334155',
+          detail: {
+            it: 'Densità di 533 kg/m³ con porosità superiore al 70%: stratificazioni "a cipolla" indipendenti nei due lobi.',
+            en: 'Bulk density 533 kg/m³ (>70% porosity), featuring independent onion-like internal layering inside each lobe.',
+          },
+        },
+        {
+          id: 'volatile_mantle',
+          name: {it: 'Strato sub-superficiale di H₂O, CO₂ e CO', en: 'Subsurface H₂O, CO₂ & CO Layer'},
+          radiusFraction: 0.95,
+          colorHex: '#475569',
+          detail: {
+            it: 'Ghiacci primordiali inclusi ossigeno molecolare (O₂), glicina e molecole organiche complesse rilevate da Rosetta.',
+            en: 'Primordial ices trapping molecular oxygen (O₂), glycine, and complex prebiotic organics sampled by Rosetta.',
+          },
+        },
+        {
+          id: 'dark_crust',
+          name: {it: 'Crosta organica e chioma cometaria', en: 'Dark Organic Crust & Coma'},
+          radiusFraction: 1.0,
+          colorHex: '#7DD3FC',
+          detail: {
+            it: 'Superficie scurissima (albedo ~0,06) che al perielio (1,24 UA) sprigiona centinaia di chilogrammi al secondo di vapore e polveri.',
+            en: 'Pitch-dark refractory crust (albedo ~0.06) venting hundreds of kg/s of water vapor and dust around perihelion (1.24 AU).',
+          },
+        },
+      ],
+      core: {
+        it: 'Nucleo bilobato (4,3 × 4,1 km il lobo maggiore, 2,6 × 2,3 km il lobo minore) unito da un collo stretto e fratturato.',
+        en: 'Duck-shaped contact binary (4.3 × 4.1 km large lobe, 2.6 × 2.3 km small lobe) joined by a fractured narrow neck.',
+      },
+      surface: {
+        it: 'Paesaggio spettacolare di scogliere alte 900 m (Hathor), dune di polvere, massi e pozzi attivi da cui scaturiscono getti collimati.',
+        en: 'Dramatic landscape of 900 m cliffs (Hathor), dust dunes, boulders, and active pits blasting collimated gas jets.',
+      },
+      atmosphere: {
+        it: 'Chioma transitoria di vapore acqueo, CO₂, CO e polveri che si accende sotto le 3 UA e raggiunge il picco al perielio (~1,24 UA).',
+        en: 'Transient coma of water vapor, CO₂, CO, and dust switching on inside ~3 AU and peaking sharply near perihelion (~1.24 AU).',
+      },
+      magneticField: {
+        it: 'Il magnetometro di Philae (ROMAP) dimostrò che il nucleo è completamente amagnetico: i campi magnetici non guidarono l’accrescimento cometario.',
+        en: 'Philae’s ROMAP magnetometer proved the nucleus is non-magnetic, ruling out strong magnetic forces during comet accretion.',
+      },
+    },
+    missions: [
+      {
+        name: 'Rosetta',
+        agency: 'ESA',
+        years: '2014–2016',
+        status: 'completed',
+        role: {
+          it: 'Prima sonda della storia a entrare in orbita attorno a una cometa e ad accompagnarla lungo il perielio dell’agosto 2015.',
+          en: 'First spacecraft in history to orbit a comet and escort it continuously through its August 2015 perihelion passage.',
+        },
+      },
+      {
+        name: 'Philae',
+        agency: 'ESA / DLR / CNES / ASI',
+        years: '2014',
+        status: 'completed',
+        role: {
+          it: 'Primo atterraggio morbido controllato su un nucleo cometario (12 novembre 2014), analizzando suolo e proprietà magnetiche in situ.',
+          en: 'Achieved humanity’s first soft touchdown on a comet nucleus on November 12, 2014, sampling surface organics and magnetism.',
+        },
+      },
+    ],
+    studyTakeaway: {
+      it: 'Grazie a ESA Rosetta e Philae, la cometa 67P ha svelato i mattoni primordiali di acqua e molecole prebiotiche (come la glicina) all’origine del Sistema Solare.',
+      en: 'Explored up close by ESA’s Rosetta and Philae, Comet 67P revealed primordial water-ice chemistry and prebiotic building blocks like glycine.',
+    },
+    sources: ['ESA Rosetta Mission Science Archive', 'NASA JPL Small-Body Database (67P)'],
   },
 ];

@@ -276,11 +276,44 @@ export function createBodyTexture(
         if (crack < 0.045) {
           c = lerpRgb(sec, c, 0.35);
         }
+      } else if (style === 'iapetus') {
+        // Two-toned dichotomy: dark leading hemisphere (Cassini Regio) vs bright icy trailing hemisphere
+        const boundaryWarp = (n1 - 0.5) * 0.16 + (n2 - 0.5) * 0.06;
+        const hemiWeight = Math.sin((u + boundaryWarp) * Math.PI * 2);
+        const polarIce = absLat > 0.72 + (n2 - 0.5) * 0.08 ? (absLat - 0.72) / 0.28 : 0;
+        const brightMix = Math.max(0, Math.min(1, hemiWeight * 3.2 + 0.5 + polarIce * 1.4));
+        const darkRegio = lerpRgb(sec, {r: 72, g: 58, b: 48}, n2 * 0.55);
+        const brightIce = lerpRgb(base, acc, 0.38 + n1 * 0.52);
+        c = lerpRgb(darkRegio, brightIce, brightMix);
+        // Iconic 20 km equatorial ridge subtle shading
+        if (absLat < 0.055) {
+          const ridge = 1 - absLat / 0.055;
+          c = lerpRgb(c, acc, ridge * 0.22 * (0.5 + n2 * 0.5));
+        }
+      } else if (style === 'vesta') {
+        // Basaltic differentiated protoplanet with equatorial Divalia Fossae troughs & south-polar Rheasilvia basin
+        const terrain = n1 * 0.6 + n2 * 0.4;
+        c = terrain > 0.5 ? lerpRgb(base, acc, (terrain - 0.5) * 1.5) : lerpRgb(sec, base, terrain * 2);
+        if (absLat < 0.22) {
+          const warp = (n1 - 0.5) * 0.022;
+          const grooveA = Math.exp(-Math.pow((v - 0.455 + warp) / 0.016, 2));
+          const grooveB = Math.exp(-Math.pow((v - 0.515 - warp * 0.7) / 0.018, 2));
+          const grooveC = Math.exp(-Math.pow((v - 0.575 + warp * 0.5) / 0.015, 2));
+          const grooveMask = Math.min(1, grooveA * 0.85 + grooveB + grooveC * 0.75);
+          c = lerpRgb(c, sec, grooveMask * 0.42);
+        }
+        if (v > 0.74) {
+          const basinT = Math.min(1, (v - 0.74) / 0.26);
+          c = lerpRgb(c, sec, basinT * 0.45);
+          if (v > 0.89) {
+            c = lerpRgb(c, acc, (v - 0.89) / 0.11 * 0.8);
+          }
+        }
       } else if (style === 'red_kbo') {
         const mottling = n1 * 0.6 + n2 * 0.4;
         c = lerpRgb(sec, acc, mottling * 0.85);
-        // Subtle brighter neck collar near equator for Arrokoth
-        if (Math.abs(lat) < 0.14) {
+        // Subtle brighter neck collar near equator only for Arrokoth contact binary
+        if (body.shape === 'contact_binary' && Math.abs(lat) < 0.14) {
           c = lerpRgb(c, acc, 0.45);
         }
       } else if (style === 'comet') {
@@ -306,7 +339,13 @@ export function createBodyTexture(
   ctx.putImageData(imgData, 0, 0);
 
   // Add crisp procedural impact craters on cratered / rocky / dwarf surfaces
-  if (style === 'cratered' || style === 'mars' || style === 'icy') {
+  if (
+    style === 'cratered' ||
+    style === 'mars' ||
+    style === 'icy' ||
+    style === 'iapetus' ||
+    style === 'vesta'
+  ) {
     const rng = createRng(seed ^ 0x45d9f3b);
     const craterCount = style === 'cratered' ? 42 : 16;
     for (let i = 0; i < craterCount; i++) {
@@ -365,6 +404,97 @@ export function createEarthCloudTexture(scene: Scene, quality: TextureQuality): 
       data[idx + 3] = alpha;
     }
   }
+  ctx.putImageData(imgData, 0, 0);
+  tex.update(false);
+  return tex;
+}
+
+/**
+ * Generates Earth's offline procedural city-lights mask aligned identically with Earth's landmasses
+ * (zero lights over oceans, polar caps, or arid high peaks).
+ */
+export function createEarthNightLightsTexture(
+  scene: Scene,
+  quality: TextureQuality,
+): DynamicTexture {
+  const width = quality === 'desktop' ? 512 : 256;
+  const height = quality === 'desktop' ? 256 : 128;
+  const tex = new DynamicTexture('tex_earth_night_lights', {width, height}, scene, true);
+  tex.anisotropicFilteringLevel = quality === 'software' ? 1 : 4;
+  const ctx = tex.getContext();
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const data = imgData.data;
+
+  // Match exact landmass noise seeds & coordinates from createBodyTexture('earth')
+  const seed = hashSeed('earth');
+  const fbm = createPeriodicNoise(seed, 24, 12);
+  const fbmDetail = createPeriodicNoise(seed ^ 0x9e3779b9, 48, 24);
+  const cityNoise = createPeriodicNoise(hashSeed('earth_city_lights_2026'), 96, 48);
+  const clusterNoise = createPeriodicNoise(hashSeed('earth_urban_hubs'), 48, 24);
+
+  for (let y = 0; y < height; y++) {
+    const v = y / (height - 1);
+    const absLat = Math.abs(v - 0.5) * 2;
+
+    for (let x = 0; x < width; x++) {
+      const u = x / width;
+      const idx = (y * width + x) * 4;
+
+      if (absLat > 0.72) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      const n2 = fbmDetail(u * 2, v * 2, 3);
+      const continent = fbm(u, v, 5) + (n2 - 0.5) * 0.22;
+      if (continent <= 0.526) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      const elev = Math.min(1, (continent - 0.525) * 3.8);
+      if (elev >= 0.82) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 255;
+        continue;
+      }
+
+      const coastalBoost = Math.exp(-Math.pow((continent - 0.545) / 0.045, 2));
+      const latWeight = Math.exp(-Math.pow((absLat - 0.34) / 0.24, 2));
+      const hub = clusterNoise(u, v, 3);
+      const fine = cityNoise(u * 1.5, v * 1.5, 4);
+      const score = fine * 0.62 + hub * 0.38 + coastalBoost * 0.22 + latWeight * 0.14;
+
+      let intensity = 0;
+      if (score > 0.74) {
+        intensity = Math.min(1, (score - 0.74) / 0.28) * 0.95;
+      } else if (score > 0.63 && coastalBoost + latWeight * 0.5 > 0.38 && elev < 0.72) {
+        intensity = Math.min(1, (score - 0.63) / 0.22) * 0.48;
+      }
+
+      if (intensity > 0.01) {
+        const core = Math.max(0, Math.min(1, (intensity - 0.45) / 0.55));
+        const col = lerpRgb({r: 255, g: 184, b: 84}, {r: 255, g: 236, b: 186}, core);
+        data[idx] = Math.round(col.r * intensity);
+        data[idx + 1] = Math.round(col.g * intensity);
+        data[idx + 2] = Math.round(col.b * intensity);
+      } else {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+      }
+      data[idx + 3] = 255;
+    }
+  }
+
   ctx.putImageData(imgData, 0, 0);
   tex.update(false);
   return tex;
@@ -474,9 +604,10 @@ export function createCometTailTexture(
 
   // WebGL flips Y on upload: y=0 maps to V=1 (bottom/coma end of oriented cylinder), y=height to V=0 (far tip)
   const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, baseRgba);
-  grad.addColorStop(0.28, midRgba);
-  grad.addColorStop(0.72, 'rgba(120, 180, 230, 0.04)');
+  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  grad.addColorStop(0.11, baseRgba);
+  grad.addColorStop(0.35, midRgba);
+  grad.addColorStop(0.74, 'rgba(120, 180, 230, 0.04)');
   grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
@@ -564,6 +695,8 @@ const SOLID_BUMP_STYLES: ReadonlySet<CelestialBody['visual']['textureStyle']> = 
   'mars',
   'earth',
   'icy',
+  'iapetus',
+  'vesta',
   'io',
   'europa',
   'pluto',

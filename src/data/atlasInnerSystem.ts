@@ -914,6 +914,115 @@ export const INNER_SYSTEM_ATLAS: readonly CelestialAtlasEntry[] = [
     sources: ['NASA JPL Planetary Satellite Parameters', 'ESA & Emirates Mars Mission Science'],
   },
   {
+    bodyId: 'vesta',
+    age: {it: '~4,56 miliardi di anni', en: '~4.56 billion years'},
+    discoveryYear: {it: '1807', en: '1807'},
+    discoveredBy: {it: 'Heinrich Wilhelm Olbers (Osservatorio di Brema)', en: 'Heinrich Wilhelm Olbers (Bremen Observatory)'},
+    densityKgM3: 3456,
+    escapeVelocityKmS: 0.36,
+    history: {
+      formation: {
+        it: 'Si è formato ~4,56 miliardi di anni fa nei primi milioni di anni del Sistema Solare: il decadimento dell’alluminio-26 fuse l’interno permettendo a ferro e nichel di sprofondare in un vero nucleo metallico come nei pianeti rocciosi.',
+        en: 'Formed ~4.56 billion years ago in the first few million years of the Solar System: short-lived aluminum-26 heating melted its interior, sinking iron and nickel into a true metallic core like a terrestrial planet.',
+      },
+      evolution: {
+        it: 'Due giganteschi impatti al polo sud (Veneneia ~2 Ga e Rheasilvia ~1 Ga fa) scavarono bacini larghi fino a 500 km, scavando il mantello profondo e lanciando nello spazio le meteoriti HED che ancora cadono sulla Terra.',
+        en: 'Two colossal south-polar collisions (Veneneia ~2 Ga and Rheasilvia ~1 Ga ago) excavated 400–500 km basins, exposing deep mantle rock and blasting out the HED meteorites that still fall to Earth.',
+      },
+      futureFate: {
+        it: 'La sua orbita nella Fascia principale interna è stabile per miliardi di anni; resterà un fossile geologico asciutto e intatto anche dopo l’evoluzione tardiva del Sole.',
+        en: 'Its inner main-belt orbit will remain stable for billions of years, preserving it as a dry differentiated protoplanet fossil through the Sun’s late evolution.',
+      },
+    },
+    structure: {
+      layers: [
+        {
+          id: 'iron_core',
+          name: {it: 'Nucleo metallico ferro-nichel', en: 'Iron-Nickel Metallic Core'},
+          radiusFraction: 0.42,
+          colorHex: '#94A3B8',
+          detail: {
+            it: 'Raggio stimato di ~110 km (oltre il 40% del raggio medio), confermato dai dati gravitazionali della sonda Dawn.',
+            en: 'Estimated ~110 km radius (over 40% of mean radius), confirmed by NASA Dawn gravity measurements.',
+          },
+        },
+        {
+          id: 'olivine_mantle',
+          name: {it: 'Mantello silicatico di olivina', en: 'Olivine-Rich Silicate Mantle'},
+          radiusFraction: 0.82,
+          colorHex: '#78716C',
+          detail: {
+            it: 'Mantello roccioso ricco di magnesio e silicati densi solidificatisi da un antico oceano di magma globale.',
+            en: 'Dense magnesium-silicate mantle crystallized from an ancient global magma ocean.',
+          },
+        },
+        {
+          id: 'basalt_crust',
+          name: {it: 'Crosta basaltica (eucriti/diogeniti)', en: 'Basaltic Crust (Eucrite/Diogenite)'},
+          radiusFraction: 0.96,
+          colorHex: '#A8A29E',
+          detail: {
+            it: 'Crosta vulcanica ignea prodotta da antiche eruzioni basaltiche e raffreddata rapidamente nello spazio.',
+            en: 'Igneous volcanic crust formed by ancient basaltic eruptions and solidified in space.',
+          },
+        },
+        {
+          id: 'regolith_basins',
+          name: {it: 'Regolite e bacini Rheasilvia', en: 'Regolith & Rheasilvia Basins'},
+          radiusFraction: 1.0,
+          colorHex: '#D6D3D1',
+          detail: {
+            it: 'Superficie secca solcata da profondi solchi equatoriali (Divalia Fossae) e dal picco centrale di 22 km di Rheasilvia.',
+            en: 'Dry surface scarred by equatorial troughs (Divalia Fossae) and Rheasilvia’s 22 km tall central peak.',
+          },
+        },
+      ],
+      core: {
+        it: 'Nucleo ferro-nichel di ~220 km di diametro che rende Vesta uno dei rari asteroidi completamente differenziati.',
+        en: 'Iron-nickel core roughly 220 km across, making Vesta one of the rare fully differentiated asteroids.',
+      },
+      surface: {
+        it: 'Estremamente accidentata, priva di ghiaccio superficiale stabile, dominata dai bacini polari meridionali e da solchi tettonici equatoriali.',
+        en: 'Dramatically sculpted, dry rocky terrain dominated by south-polar giant basins and equatorial tectonic troughs.',
+      },
+      atmosphere: {
+        it: 'Praticamente assente (vuoto spaziale con tracce minime di particelle sollevate dal vento solare).',
+        en: 'Virtually airless (hard vacuum with only trace sputtered particles).',
+      },
+      magneticField: {
+        it: 'Nessuna dinamo attiva oggi, ma alcune rocce possono conservare deboli magnetizzazioni crostali primordiali.',
+        en: 'No active dynamo today, though ancient basaltic crust may retain weak primordial remanent magnetization.',
+      },
+    },
+    missions: [
+      {
+        name: 'Dawn',
+        agency: 'NASA',
+        years: '2011–2012',
+        status: 'completed',
+        role: {
+          it: 'Rimase in orbita attorno a Vesta per 14 mesi, mappando Rheasilvia, misurandone il nucleo metallico e confermando il legame con le meteoriti HED.',
+          en: 'Orbited Vesta for 14 months, mapping Rheasilvia, confirming its metallic core, and proving its link to HED meteorites.',
+        },
+      },
+      {
+        name: 'Hubble Space Telescope',
+        agency: 'NASA / ESA',
+        years: '1994–oggi',
+        status: 'active',
+        role: {
+          it: 'Riprese le prime mappe di albedo e individuò il gigantesco bacino polare meridionale molto prima dell’arrivo di Dawn.',
+          en: 'Captured the first albedo maps and spotted the giant south-polar crater basin years before Dawn’s arrival.',
+        },
+      },
+    ],
+    studyTakeaway: {
+      it: '4 Vesta è un "pianeta roccioso incompiuto": ha nucleo, mantello e crosta basaltica come la Terra e ci ha inviato sulla Terra migliaia di meteoriti naturali (HED).',
+      en: '4 Vesta is an arrested terrestrial planet with a metal core, silicate mantle, and basaltic crust — the real parent body of Earth’s HED meteorites.',
+    },
+    sources: ['NASA Dawn Mission Science', 'NASA JPL Small-Body Database (4 Vesta)'],
+  },
+  {
     bodyId: 'ceres',
     age: {it: '~4,5 miliardi di anni', en: '~4.5 billion years'},
     discoveryYear: {it: '1801', en: '1801'},

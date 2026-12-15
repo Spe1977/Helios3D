@@ -23,23 +23,24 @@
 
 ## Highlights
 
-### 27 Verified Celestial Bodies (NASA / JPL / ESA / IAU)
-- **1 Star:** Sun (animated photosphere granulation & dual-layer breathing solar corona)
-- **8 Major Planets:** Mercury, Venus, Earth (independent swirling cloud deck & sunlit Rayleigh atmosphere), Mars, Jupiter (Great Red Spot & dusty ring), Saturn (C/B/A rings with Cassini & Encke gaps), Uranus (97.8° axial tilt & vertical rings), Neptune
-- **12 Featured Moons:** Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Titan, Enceladus, Miranda, Triton (retrograde orbit), Charon — tuned with an order-preserving visual cadence so every moon is serene, watchable, and easy to select
-- **4 Dwarf Planets:** Ceres (Main Asteroid Belt), Pluto (Tombaugh Regio heart & inclined eccentric orbit), Haumea (rapidly spinning triaxial ellipsoid with ring), Eris
-- **2 Outer Worlds:** Arrokoth (Kuiper Belt bilobed contact binary visited by *New Horizons*) & Halley's Comet (elongated retrograde ellipse & soft-fading anti-solar ion/dust tails)
+### 32 Verified Celestial Bodies + 4 Historic Spacecraft (NASA / JPL / ESA / IAU)
+- **1 Star:** Sun (animated GLSL photosphere convection, quadratic limb darkening & dual-layer breathing solar corona)
+- **8 Major Planets:** Mercury, Venus, Earth (swirling cloud deck, sunlit Rayleigh atmosphere & procedural night-side city lights), Mars, Jupiter (Great Red Spot & dusty ring), Saturn (C/B/A rings with Cassini & Encke gaps plus analytical ring↔planet GLSL shadows), Uranus (97.8° axial tilt & vertical equatorial system), Neptune
+- **14 Featured Moons:** Moon, Phobos, Deimos, Io, Europa, Ganymede, Callisto, Titan, Enceladus, Iapetus (two-toned Cassini Regio dichotomy), Miranda, Titania, Triton (retrograde orbit), Charon — with true synchronous tidal locking, host-equatorial orbital planes, Pluto–Charon binary barycenter, and order-preserving visual cadence
+- **5 Dwarf Planets:** Ceres, Pluto (Tombaugh Regio & binary barycenter), Haumea (triaxial ellipsoid with ring), Makemake, Eris
+- **4 Small Bodies:** 4 Vesta (differentiated protoplanet with *Divalia Fossae* & *Rheasilvia*), Arrokoth (Kuiper Belt contact binary), Halley's Comet & Comet 67P/Churyumov–Gerasimenko (bilobed nucleus, physics-steered anti-solar ion/dust tails with soft lateral edge falloff)
+- **4 Historic Offline Spacecraft:** *Voyager 1*, *Voyager 2*, *New Horizons*, and *Parker Solar Probe* — optional 3D trajectories, pre-launch epoch gating, live heliocentric/geocentric telemetry, and clickable historical flyby milestones
 
-### Astronomical Study Atlas & Interactive Tools
-- **Study Atlas Tab (All 27 Worlds):** Origin & cosmic history, long-term scientific fate, interactive concentric internal-structure cutaway diagram, atmosphere/surface/core breakdown, historic & active space missions, and curated study takeaways verified against NASA/ESA/JPL sources.
-- **Dual Scale System:** Instant animated transition between **Exploration** view and **True Scale** proportional planetary diameters.
-- **Precision 3D Navigation:** Smooth multi-body zoom (scroll wheel, trackpad pinch, 2-finger mobile touch pinch, and `+`/`-`), distance-adaptive pan/orbit sensitivity, hover-synchronized orbit highlighting, double-click zoom/reset, Cinema/Zen Mode (`H`), and prev/next body stepping.
-- **Visual Observatory Layers:** Smooth eccentric-anomaly Keplerian 3D orbits, de-overlapped clickable DOM labels, Main Asteroid Belt & Kuiper Belt (`ThinInstance` GPU instancing), Habitable Zone (*Goldilocks Zone*), and toggleable moons.
-- **"If I Were There" Calculator:** Interactive planetary weight, local planetary age, sunlight travel time, and spacecraft / airliner journey calculator.
+### Real J2000 Ephemerides, Study Atlas & Interactive Tools
+- **Offline J2000 Physics & Epoch Clock:** 17 heliocentric bodies propagated from built-in NASA/JPL J2000 & SBDB Keplerian elements with secular rates, starting at live UTC time (`Date.now()`) and jumping freely across `1800–2200` UTC or historical presets (*J2000*, *2020 Conjunction*, *Halley 1986*, *Halley 2061*).
+- **Live Telemetry & Study Atlas (All 32 Worlds):** Instantaneous Sun/Earth AU & km distances, Earth light time, *vis-viva* orbital speed, true anomaly, interactive concentric internal-structure cutaway diagrams, cosmic origin/fate history, and verified missions.
+- **Dual Scale System:** Instant animated transition between **Exploration** view and **True Scale** proportional planetary diameters (plus real eccentricities in True Scale).
+- **Precision 3D Navigation & Adaptive Overlays:** Smooth multi-body zoom (wheel, trackpad pinch, 2-finger touch pinch, `+`/`-`), Cinema/Zen Mode (`H`), prev/next body stepping (`[`/`]`), plus toggleable 3D **Axial Poles**, **Apsides (`q`, `Q`) & Orbital Nodes (`☊`, `☋`)** with distance-adaptive badge scaling, **J2000 Ecliptic Grid (`♈ 0°`)**, and **Historic Probes**.
+- **"If I Were There" Calculator:** Planetary weight, local age, and real instantaneous Earth–body light time and spacecraft / airliner journey durations.
 - **Side-by-Side Comparison:** Shaded proportional SVG diameter comparison and full physical/orbital metric table between any two bodies.
-- **3D Explorer Quiz:** 12 bilingual missions answered directly on the 3D Solar System, with local high-score persistence.
+- **3D Explorer Quiz:** 15 bilingual missions answered directly on the 3D Solar System, with local high-score persistence.
 - **Bilingual (IT / EN) & Classroom (LIM) Mode:** Instant Italian/English language switch and enlarged high-legibility classroom typography.
-- **100% Offline-First PWA:** Procedural HD Canvas textures (zero broken external image URLs), Workbox precaching, compliant icons (`192×192`, `512×512`, maskable, `180×180` Apple touch icon), in-app install prompt, and offline status badge.
+- **100% Offline-First PWA:** Procedural HD Canvas textures and custom GLSL shaders (zero external HTTP requests or texture URLs), Workbox precaching, compliant icons (`192×192`, `512×512`, maskable, `180×180` Apple touch icon), in-app install prompt, and offline status badge.
 
 ---
 
@@ -60,19 +61,19 @@
 ## Tech Stack & Architecture
 
 - **UI & State:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons
-- **3D Engine:** Babylon.js 9 (tree-shaken ES modules, Filmic ACES tone mapping, GPU `ThinInstance` starfield & asteroid belts, procedural Canvas textures)
+- **3D Engine:** Babylon.js 9 (tree-shaken ES modules, Filmic ACES tone mapping, adaptive GLSL shaders & `MaterialPluginBase` extensions, GPU `ThinInstance` starfield & asteroid belts, procedural Canvas textures)
 - **Build & PWA:** Vite 8, `vite-plugin-pwa` v2 (Workbox)
-- **Testing:** Native Node.js test runner (`node:test` via `tsx`) — 40 unit & integrity tests covering orbital mechanics, dual scale, atlas data benchmarks, camera/zoom math, quiz engine, and PWA/repo integrity
+- **Testing:** Native Node.js test runner (`node:test` via `tsx`) — 71 unit & integrity tests across 8 test suites covering J2000 ephemerides, orbital mechanics, GLSL shader physics, historic spacecraft trajectories, dual scale, atlas data benchmarks, camera/zoom math, quiz engine, and PWA/repo integrity
 
 ```text
 ├── .github/                  # CI, Cloudflare Workers deploy workflow, Dependabot, Issue & PR templates
 ├── public/                   # PWA icons (SVG, PNG 192/512/maskable, Apple touch) & Cloudflare _headers
 ├── src/
-│   ├── components/           # Modular React UI (Viewport, TopBar, Catalog, Inspector, Atlas, Dock, Quiz)
-│   ├── data/                 # Verified 27-body dataset, study atlas, quiz missions & IT/EN i18n
-│   ├── engine/               # Babylon.js scene controller & procedural HD texture generators
-│   ├── types/                # Strict TypeScript domain models
-│   └── utils/                # Pure math, camera, atlas, quiz logic + automated unit tests
+│   ├── components/           # Modular React UI (Viewport, TopBar, Catalog, Inspector, Spacecraft, Atlas, Dock, Quiz)
+│   ├── data/                 # Verified 32-body dataset, J2000 ephemerides (17), 4 historic probes, Atlas (32/32), Quiz (15) & IT/EN i18n
+│   ├── engine/               # Babylon.js scene controller, dynamics, 3D overlays, GLSL shaders, spacecraft overlay & procedural textures
+│   ├── types/                # Strict TypeScript domain models (`strict: true`)
+│   └── utils/                # Pure ephemeris, astronomy, shader, spacecraft, camera, atlas, quiz math + 71 automated unit tests
 ├── index.html                # SEO, OpenGraph & PWA entry point
 ├── vite.config.ts            # Vite + Tailwind + VitePWA config
 └── wrangler.jsonc            # Cloudflare Workers Static Assets (SPA) config

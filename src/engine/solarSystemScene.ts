@@ -1,11 +1,13 @@
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
 import {ArcRotateCamera} from '@babylonjs/core/Cameras/arcRotateCamera';
+import {Axis} from '@babylonjs/core/Maths/math.axis';
 import {Vector3, Matrix} from '@babylonjs/core/Maths/math.vector';
 import {Color3, Color4} from '@babylonjs/core/Maths/math.color';
 import {PointLight} from '@babylonjs/core/Lights/pointLight';
 import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import type {ShaderMaterial} from '@babylonjs/core/Materials/shaderMaterial';
 import {FresnelParameters} from '@babylonjs/core/Materials/fresnelParameters';
 import {Material} from '@babylonjs/core/Materials/material';
 import {ImageProcessingConfiguration} from '@babylonjs/core/Materials/imageProcessingConfiguration';
@@ -13,7 +15,6 @@ import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder';
 import {CreateIcoSphere} from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
-import {CreateLines} from '@babylonjs/core/Meshes/Builders/linesBuilder';
 import {CreatePlane} from '@babylonjs/core/Meshes/Builders/planeBuilder';
 import {CreateSphere} from '@babylonjs/core/Meshes/Builders/sphereBuilder';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -25,16 +26,17 @@ import {SOLAR_SYSTEM_BODIES, BODY_BY_ID} from '../data/solarSystemData';
 import type {
   CelestialBody,
   ProjectedLabel,
+  ProjectedSpacecraftLabel,
   ScaleMode,
+  SpacecraftId,
   VisualOverlaySettings,
 } from '../types/astronomy';
+import {getVisualRadius} from '../utils/astronomyMath';
 import {
-  computeMoonVisualRate,
-  computeOrbitalPointAtEccentricAnomaly,
-  computeOrbitalPosition,
-  getVisualOrbitRadius,
-  getVisualRadius,
-} from '../utils/astronomyMath';
+  SIMULATION_EPOCH_JD,
+  elapsedDaysToJulianDate,
+  getLiveNowElapsedDays,
+} from '../utils/ephemerisMath';
 import {
   applyZoomStep,
   computeAdaptiveControlSensitivities,
@@ -52,22 +54,56 @@ import {
   type ScreenBodyCandidate,
 } from '../utils/cameraMath';
 import {
+  applyBodyMeshScale,
+  stepBodiesSimulation,
+  type BodyNodeEntry,
+  type CometVisualNodes,
+  type DynamicsScratchBuffers,
+} from './bodyDynamics';
+import {
+  buildAxialPoleOverlays,
+  rebuildApsidesNodesOverlay,
+  rebuildAsteroidAndKuiperBelts,
+  rebuildEclipticGridOverlay,
+  rebuildHabitableZone,
+  rebuildOrbitLines,
+  refreshOrbitStyles,
+  type ApsidesOverlayHandle,
+  type DisposableOverlayHandle,
+} from './orbitOverlays';
+import {
   createBodyBumpTexture,
   createBodyTexture,
   createCometTailTexture,
   createEarthCloudTexture,
+  createEarthNightLightsTexture,
   createGlowTexture,
   createRingTexture,
   createStarfieldTexture,
   type TextureQuality,
 } from './proceduralTextures';
+import {
+  createCometTailShaderMaterial,
+  createSaturnRingShaderMaterial,
+  createSunShaderMaterial,
+  EarthNightLightsPlugin,
+  isStandardMaterial,
+  SaturnRingShadowPlugin,
+  type CometTailShaderHandle,
+  type SaturnRingShaderHandle,
+  type ShaderQualityProfile,
+  type SunShaderHandle,
+} from './planetaryShaders';
+import {SpacecraftOverlayController} from './spacecraftOverlay';
 
 export interface SceneControllerCallbacks {
   onSelectBody: (bodyId: string) => void;
+  onSelectSpacecraft?: (spacecraftId: SpacecraftId) => void;
   onHoverBody?: (bodyId: string | null) => void;
   onRequestReset?: () => void;
   onDateUpdate: (elapsedDays: number) => void;
   onLabelsProject: (labels: readonly ProjectedLabel[]) => void;
+  onSpacecraftLabelsProject?: (labels: readonly ProjectedSpacecraftLabel[]) => void;
   onReady: () => void;
   onContextLost: () => void;
   onContextRestored: () => void;
@@ -80,24 +116,7 @@ export interface SceneSimulationConfig {
   scaleMode: ScaleMode;
   overlays: VisualOverlaySettings;
   selectedBodyId: string | null;
-}
-
-interface BodyNodeEntry {
-  body: CelestialBody;
-  orbitRoot: TransformNode;
-  tiltNode: TransformNode;
-  mesh: Mesh;
-  material: StandardMaterial;
-  cloudMaterial?: StandardMaterial;
-  texturesHydrated: boolean;
-  extraMeshes: Mesh[];
-  cloudMesh?: Mesh;
-  atmosphereMesh?: Mesh;
-  ringMesh?: Mesh;
-  cometTailNode?: TransformNode;
-  orbitLine?: Mesh;
-  currentRadius: number;
-  targetRadius: number;
+  selectedSpacecraftId: SpacecraftId | null;
 }
 
 function detectSoftwareWebGL(canvas: HTMLCanvasElement): boolean {
@@ -124,6 +143,7 @@ export class SolarSystemSceneController {
   private readonly isSoftwareGl: boolean;
   private readonly isMobileDevice: boolean;
   private readonly textureQuality: TextureQuality;
+  private readonly shaderProfile: ShaderQualityProfile;
   private readonly callbacks: SceneControllerCallbacks;
 
   private readonly entries = new Map<string, BodyNodeEntry>();
@@ -134,10 +154,21 @@ export class SolarSystemSceneController {
   private kuiperBeltMesh: Mesh | null = null;
   private habitableZoneMesh: Mesh | null = null;
   private sunCoronaOuter: Mesh | null = null;
+  private axialPoleOverlay: DisposableOverlayHandle | null = null;
+  private apsidesNodesOverlay: ApsidesOverlayHandle | null = null;
+  private eclipticGridOverlay: DisposableOverlayHandle | null = null;
+  private sunShaderHandle: SunShaderHandle | null = null;
+  private saturnRingShaderHandle: SaturnRingShaderHandle | null = null;
+  private saturnRingShadowPlugin: SaturnRingShadowPlugin | null = null;
+  private earthNightLightsPlugin: EarthNightLightsPlugin | null = null;
+  private readonly cometTailShaderHandles: CometTailShaderHandle[] = [];
+  private spacecraftOverlay: SpacecraftOverlayController | null = null;
 
   private config: SceneSimulationConfig;
   private elapsedDays = 0;
   private moonElapsedDays = 0;
+  private lastOrbitLineJd = SIMULATION_EPOCH_JD;
+  private lastSpacecraftTrajJd = SIMULATION_EPOCH_JD;
   private disposed = false;
 
   // Camera smooth fly-to & multi-body zoom target state
@@ -163,17 +194,40 @@ export class SolarSystemSceneController {
     typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
 
   // Scratch vectors to prevent per-frame GC allocations
-  private readonly scratchOrbit = {x: 0, y: 0, z: 0};
   private readonly scratchPos = new Vector3();
-  private readonly scratchDir = new Vector3();
-  private readonly scratchLookTarget = new Vector3();
   private readonly scratchProj = new Vector3();
+  private readonly scratchRingNormal = new Vector3(0, 1, 0);
+  private readonly scratchSpacecraftWorld = new Vector3();
+  private readonly scratchDynamics: DynamicsScratchBuffers = {
+    orbit: {x: 0, y: 0, z: 0},
+    binaryPartner: {x: 0, y: 0, z: 0},
+    cometTailState: {
+      distanceAU: 1,
+      speedKmS: 30,
+      ionDirectionScene: {x: 0, y: 0, z: 1},
+      dustDirectionScene: {x: 0, y: 0, z: 1},
+      metrics: {
+        activity: 1,
+        comaScale: 1,
+        comaOpacity: 1,
+        ionTailScale: 1,
+        ionTailOpacity: 1,
+        dustTailScale: 1,
+        dustTailOpacity: 1,
+      },
+    },
+    pos: this.scratchPos,
+    dir: new Vector3(),
+    lookTarget: new Vector3(),
+  };
 
   private lastDateNotifyMs = 0;
   private lastLabelsNotifyMs = 0;
   private lastSoftwareRenderMs = 0;
   private coronaBreathPhase = 0;
+  private solarPlasmaTime = 0;
   private lastProjectedLabels: readonly ProjectedLabel[] = [];
+  private lastProjectedSpacecraftLabels: readonly ProjectedSpacecraftLabel[] = [];
 
   private readonly handleResize: () => void;
   private readonly handleContextLost: (e: Event) => void;
@@ -184,10 +238,15 @@ export class SolarSystemSceneController {
     canvas: HTMLCanvasElement,
     initialConfig: SceneSimulationConfig,
     callbacks: SceneControllerCallbacks,
+    initialElapsedDays: number = getLiveNowElapsedDays(),
   ) {
     this.canvas = canvas;
     this.config = initialConfig;
     this.callbacks = callbacks;
+    this.elapsedDays = Number.isFinite(initialElapsedDays)
+      ? initialElapsedDays
+      : getLiveNowElapsedDays();
+    this.lastOrbitLineJd = elapsedDaysToJulianDate(this.elapsedDays);
     this.isSoftwareGl = detectSoftwareWebGL(canvas);
     this.isMobileDevice =
       this.isCoarsePointer ||
@@ -197,6 +256,7 @@ export class SolarSystemSceneController {
       : this.isMobileDevice
         ? 'mobile'
         : 'desktop';
+    this.shaderProfile = this.isSoftwareGl || this.isMobileDevice ? 'lite' : 'high';
 
     this.engine = new Engine(canvas, !this.isSoftwareGl, {
       // Only preserve drawing buffer in software WebGL; hardware mobile GPUs discard frames much faster
@@ -260,9 +320,7 @@ export class SolarSystemSceneController {
     this.setupLighting();
     this.setupStarfield();
     this.buildBodies();
-    this.buildOrbitLines();
-    this.buildAsteroidAndKuiperBelts();
-    this.buildHabitableZone();
+    this.rebuildScaleOverlays();
     this.setupPointerPicking();
     this.applyOverlays(this.config.overlays);
 
@@ -293,6 +351,7 @@ export class SolarSystemSceneController {
     this.updateSimulationStep(0);
     this.scene.render();
     this.projectLabelsNow();
+    this.callbacks.onDateUpdate(this.elapsedDays);
 
     this.engine.runRenderLoop(() => {
       if (this.disposed) return;
@@ -439,26 +498,57 @@ export class SolarSystemSceneController {
       let mainMesh: Mesh;
 
       if (body.shape === 'contact_binary') {
-        // Arrokoth: iconic bilobed "snowman" contact binary
-        const largerLobe = CreateSphere(
-          `mesh_${body.id}`,
-          {diameter: 1.5, segments: 18},
-          this.scene,
-        );
-        largerLobe.scaling.set(1.05, 0.62, 0.96);
-        largerLobe.position.set(-0.46, 0, 0);
+        if (body.id === 'comet_67p') {
+          // 67P/Churyumov-Gerasimenko: rubber-duck bilobed nucleus centered on origin so coma & camera frame stay centered
+          const largerLobe = CreateSphere(
+            `mesh_${body.id}`,
+            {diameter: 1.45, segments: 18},
+            this.scene,
+          );
+          largerLobe.position.set(0, 0, 0);
 
-        const smallerLobe = CreateSphere(
-          `mesh_${body.id}_lobe2`,
-          {diameter: 1.1, segments: 18},
-          this.scene,
-        );
-        smallerLobe.scaling.set(0.95, 0.6, 0.88);
-        smallerLobe.position.set(0.56, 0, 0);
-        smallerLobe.parent = largerLobe;
+          const neck = CreateCylinder(
+            `mesh_${body.id}_neck`,
+            {diameterTop: 0.52, diameterBottom: 0.68, height: 0.52, tessellation: 14},
+            this.scene,
+          );
+          neck.rotation.z = -Math.PI / 2.3;
+          neck.position.set(0.56, 0.14, 0);
+          neck.parent = largerLobe;
 
-        mainMesh = largerLobe;
-        extraMeshes.push(smallerLobe);
+          const smallerLobe = CreateSphere(
+            `mesh_${body.id}_lobe2`,
+            {diameter: 1.02, segments: 18},
+            this.scene,
+          );
+          smallerLobe.scaling.set(0.95, 0.85, 0.9);
+          smallerLobe.position.set(0.92, 0.24, 0);
+          smallerLobe.parent = largerLobe;
+
+          mainMesh = largerLobe;
+          extraMeshes.push(neck, smallerLobe);
+        } else {
+          // Arrokoth: iconic bilobed "snowman" contact binary
+          const largerLobe = CreateSphere(
+            `mesh_${body.id}`,
+            {diameter: 1.5, segments: 18},
+            this.scene,
+          );
+          largerLobe.scaling.set(1.05, 0.62, 0.96);
+          largerLobe.position.set(-0.46, 0, 0);
+
+          const smallerLobe = CreateSphere(
+            `mesh_${body.id}_lobe2`,
+            {diameter: 1.1, segments: 18},
+            this.scene,
+          );
+          smallerLobe.scaling.set(0.95, 0.6, 0.88);
+          smallerLobe.position.set(0.56, 0, 0);
+          smallerLobe.parent = largerLobe;
+
+          mainMesh = largerLobe;
+          extraMeshes.push(smallerLobe);
+        }
       } else {
         mainMesh = CreateSphere(
           `mesh_${body.id}`,
@@ -473,18 +563,16 @@ export class SolarSystemSceneController {
         em.renderingGroupId = 1;
       }
 
-      // Material: bake Sun texture synchronously for instant Frame 1 hero, stream all others progressively
-      const mat = new StandardMaterial(`mat_${body.id}`, this.scene);
+      // Material: bake Sun GLSL plasma shader synchronously for instant Frame 1 hero, stream others progressively
+      let bodyMaterial: StandardMaterial | ShaderMaterial;
       let texturesHydrated = false;
 
       if (body.category === 'star') {
         const sunTex = createBodyTexture(this.scene, body, this.textureQuality);
         texturesHydrated = true;
-        mat.disableLighting = true;
-        mat.emissiveTexture = sunTex;
-        mat.diffuseColor = Color3.Black();
-        mat.specularColor = Color3.Black();
-        mainMesh.material = mat;
+        this.sunShaderHandle = createSunShaderMaterial(this.scene, sunTex, this.shaderProfile);
+        bodyMaterial = this.sunShaderHandle.material;
+        mainMesh.material = bodyMaterial;
 
         // Inner & outer luminous solar corona billboard planes (additive, no depth write)
         const innerHalo = CreatePlane('sunHaloInner', {size: 16.5}, this.scene);
@@ -532,6 +620,7 @@ export class SolarSystemSceneController {
         this.sunCoronaOuter = outerHalo;
         extraMeshes.push(outerHalo);
       } else {
+        const mat = new StandardMaterial(`mat_${body.id}`, this.scene);
         // Start with authentic physical base albedo so Frame 1 paints instantaneously while HD textures stream
         mat.diffuseColor = Color3.FromHexString(body.visual.baseColor);
         mat.specularColor =
@@ -556,6 +645,13 @@ export class SolarSystemSceneController {
           mat.emissiveColor = Color3.FromHexString(body.visual.baseColor).scale(0.08);
         }
 
+        if (body.id === 'earth') {
+          this.earthNightLightsPlugin = new EarthNightLightsPlugin(mat);
+        } else if (body.id === 'saturn') {
+          this.saturnRingShadowPlugin = new SaturnRingShadowPlugin(mat);
+        }
+
+        bodyMaterial = mat;
         mainMesh.material = mat;
         for (const em of extraMeshes) {
           em.material = mat;
@@ -564,7 +660,7 @@ export class SolarSystemSceneController {
       }
 
       // Apply initial shape & radius scaling
-      this.applyMeshScale(mainMesh, body, radius);
+      applyBodyMeshScale(mainMesh, body, radius);
       this.pickableMap.set(mainMesh, body.id);
 
       // Earth translucent swirling cloud shell (texture hydrated progressively with Earth)
@@ -588,9 +684,15 @@ export class SolarSystemSceneController {
         cloudMesh.scaling.set(radius, radius, radius);
       }
 
-      // Delicate sunlit Rayleigh atmospheric scattering halo shell
+      // Delicate sunlit Rayleigh atmospheric scattering halo shell (skip non-spherical contact binaries that use soft coma glow)
       let atmosphereMesh: Mesh | undefined;
-      if (body.hasAtmosphere && body.atmosphereColorHex && body.category !== 'star') {
+      let atmosphereMaterial: StandardMaterial | undefined;
+      if (
+        body.hasAtmosphere &&
+        body.atmosphereColorHex &&
+        body.category !== 'star' &&
+        body.shape !== 'contact_binary'
+      ) {
         atmosphereMesh = CreateSphere(
           `atmosphere_${body.id}`,
           {diameter: 2.085, segments: Math.max(18, segments - 4)},
@@ -615,9 +717,10 @@ export class SolarSystemSceneController {
         atmMat.opacityFresnelParameters.rightColor = Color3.Black();
         atmosphereMesh.material = atmMat;
         atmosphereMesh.scaling.set(radius, radius, radius);
+        atmosphereMaterial = atmMat;
       }
 
-      // Planetary Ring systems (Saturn, Jupiter, Uranus, Neptune, Haumea)
+      // Planetary Ring systems (Saturn GLSL shadow shader, plus Jupiter, Uranus, Neptune, Haumea)
       let ringMesh: Mesh | undefined;
       if (body.hasRings && body.ringConfig) {
         const ring = body.ringConfig;
@@ -631,7 +734,6 @@ export class SolarSystemSceneController {
         ringMesh.isPickable = false;
         ringMesh.renderingGroupId = 1;
 
-        const ringMat = new StandardMaterial(`ringMat_${body.id}`, this.scene);
         const ringTex = createRingTexture(
           this.scene,
           body.id,
@@ -639,35 +741,44 @@ export class SolarSystemSceneController {
           ring.secondaryColorHex,
           ring.opacity,
         );
-        ringMat.diffuseTexture = ringTex;
-        ringMat.opacityTexture = ringTex;
-        ringMat.emissiveTexture = ringTex;
-        ringMat.emissiveColor = new Color3(0.45, 0.45, 0.45);
-        ringMat.specularColor = Color3.Black();
-        ringMat.backFaceCulling = false;
-        ringMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-        ringMesh.material = ringMat;
+        if (body.id === 'saturn') {
+          this.saturnRingShaderHandle = createSaturnRingShaderMaterial(this.scene, ringTex);
+          ringMesh.material = this.saturnRingShaderHandle.material;
+        } else {
+          const ringMat = new StandardMaterial(`ringMat_${body.id}`, this.scene);
+          ringMat.diffuseTexture = ringTex;
+          ringMat.opacityTexture = ringTex;
+          ringMat.emissiveTexture = ringTex;
+          ringMat.emissiveColor = new Color3(0.45, 0.45, 0.45);
+          ringMat.specularColor = Color3.Black();
+          ringMat.backFaceCulling = false;
+          ringMat.transparencyMode = Material.MATERIAL_ALPHABLEND;
+          ringMesh.material = ringMat;
+        }
         ringMesh.scaling.set(radius, radius, radius);
       }
 
-      // Halley's Comet luminous coma + soft-fading dual anti-solar tail cones (zero hard edges)
-      let cometTailNode: TransformNode | undefined;
+      // Periodic comets: luminous coma + separate physics-steered ion & dust tail cones with edge feathering
+      let cometVisuals: CometVisualNodes | undefined;
       if (body.category === 'comet') {
-        cometTailNode = new TransformNode('halleyTailNode', this.scene);
-        cometTailNode.parent = orbitRoot;
+        const cometScale = body.id === 'halley' ? 1.0 : 0.72;
+        const ionTailNode = new TransformNode(`ionTailNode_${body.id}`, this.scene);
+        ionTailNode.parent = orbitRoot;
+        const dustTailNode = new TransformNode(`dustTailNode_${body.id}`, this.scene);
+        dustTailNode.parent = orbitRoot;
 
         // Luminous icy coma
-        const coma = CreatePlane('halleyComa', {size: 3.2}, this.scene);
+        const coma = CreatePlane(`coma_${body.id}`, {size: 3.2 * cometScale}, this.scene);
         coma.billboardMode = Mesh.BILLBOARDMODE_ALL;
         coma.parent = orbitRoot;
         coma.isPickable = false;
         coma.renderingGroupId = 1;
-        const comaMat = new StandardMaterial('halleyComaMat', this.scene);
+        const comaMat = new StandardMaterial(`comaMat_${body.id}`, this.scene);
         comaMat.disableLighting = true;
         comaMat.disableDepthWrite = true;
         comaMat.emissiveTexture = createGlowTexture(
           this.scene,
-          'tex_halley_coma',
+          `tex_${body.id}_coma`,
           'rgba(224,242,254,0.9)',
           'rgba(125,211,252,0.42)',
           'rgba(56,189,248,0.06)',
@@ -677,58 +788,81 @@ export class SolarSystemSceneController {
         comaMat.backFaceCulling = false;
         coma.material = comaMat;
 
-        // Ion tail (soft fading cyan-blue plasma cone pointing strictly away from Sun)
+        // Ion tail (soft fading cyan-blue plasma cone pointing strictly anti-solar +r̂)
+        const ionHeight = 10.5 * cometScale;
         const ionTail = CreateCylinder(
-          'halleyIonTail',
-          {diameterTop: 2.0, diameterBottom: 0.16, height: 10.5, tessellation: 18, cap: Mesh.NO_CAP},
+          `ionTail_${body.id}`,
+          {
+            diameterTop: 2.0 * cometScale,
+            diameterBottom: 0.16 * cometScale,
+            height: ionHeight,
+            tessellation: 18,
+            cap: Mesh.NO_CAP,
+          },
           this.scene,
         );
         ionTail.rotation.x = Math.PI / 2;
-        ionTail.position.z = 5.25;
-        ionTail.parent = cometTailNode;
+        ionTail.position.set(0, 0, ionHeight * 0.5);
+        ionTail.parent = ionTailNode;
         ionTail.isPickable = false;
         ionTail.renderingGroupId = 1;
         const ionTex = createCometTailTexture(
           this.scene,
-          'tex_halley_ion_tail',
+          `tex_${body.id}_ion_tail`,
           'rgba(125,211,252,0.46)',
           'rgba(56,189,248,0.20)',
         );
-        const ionMat = new StandardMaterial('halleyIonMat', this.scene);
-        ionMat.disableLighting = true;
-        ionMat.disableDepthWrite = true;
-        ionMat.emissiveTexture = ionTex;
-        ionMat.opacityTexture = ionTex;
-        ionMat.alphaMode = Engine.ALPHA_ADD;
-        ionMat.backFaceCulling = false;
-        ionTail.material = ionMat;
+        const ionShader = createCometTailShaderMaterial(
+          this.scene,
+          `ionShader_${body.id}`,
+          ionTex,
+        );
+        this.cometTailShaderHandles.push(ionShader);
+        ionTail.material = ionShader.material;
 
-        // Dust tail (slightly wider warm-pale curved offset cone fading smoothly to zero)
+        // Dust tail (slightly wider warm-pale cone steered by +r̂ and -v̂)
+        const dustHeight = 8.2 * cometScale;
         const dustTail = CreateCylinder(
-          'halleyDustTail',
-          {diameterTop: 2.8, diameterBottom: 0.22, height: 8.2, tessellation: 18, cap: Mesh.NO_CAP},
+          `dustTail_${body.id}`,
+          {
+            diameterTop: 2.8 * cometScale,
+            diameterBottom: 0.22 * cometScale,
+            height: dustHeight,
+            tessellation: 18,
+            cap: Mesh.NO_CAP,
+          },
           this.scene,
         );
         dustTail.rotation.x = Math.PI / 2;
-        dustTail.rotation.y = 0.14;
-        dustTail.position.set(0.6, 0, 4.1);
-        dustTail.parent = cometTailNode;
+        dustTail.position.set(0, 0, dustHeight * 0.5);
+        dustTail.parent = dustTailNode;
         dustTail.isPickable = false;
         dustTail.renderingGroupId = 1;
         const dustTex = createCometTailTexture(
           this.scene,
-          'tex_halley_dust_tail',
+          `tex_${body.id}_dust_tail`,
           'rgba(248,232,196,0.28)',
           'rgba(232,212,172,0.12)',
         );
-        const dustMat = new StandardMaterial('halleyDustMat', this.scene);
-        dustMat.disableLighting = true;
-        dustMat.disableDepthWrite = true;
-        dustMat.emissiveTexture = dustTex;
-        dustMat.opacityTexture = dustTex;
-        dustMat.alphaMode = Engine.ALPHA_ADD;
-        dustMat.backFaceCulling = false;
-        dustTail.material = dustMat;
+        const dustShader = createCometTailShaderMaterial(
+          this.scene,
+          `dustShader_${body.id}`,
+          dustTex,
+        );
+        this.cometTailShaderHandles.push(dustShader);
+        dustTail.material = dustShader.material;
+
+        cometVisuals = {
+          comaMesh: coma,
+          comaMaterial: comaMat,
+          atmosphereMaterial,
+          ionTailNode,
+          ionMaterial: ionShader.material,
+          setIonAlpha: ionShader.setAlpha,
+          dustTailNode,
+          dustMaterial: dustShader.material,
+          setDustAlpha: dustShader.setAlpha,
+        };
       }
 
       this.entries.set(body.id, {
@@ -736,14 +870,14 @@ export class SolarSystemSceneController {
         orbitRoot,
         tiltNode,
         mesh: mainMesh,
-        material: mat,
+        material: bodyMaterial,
         cloudMaterial,
         texturesHydrated,
         extraMeshes,
         cloudMesh,
         atmosphereMesh,
         ringMesh,
-        cometTailNode,
+        cometVisuals,
         currentRadius: radius,
         targetRadius: radius,
       });
@@ -776,283 +910,108 @@ export class SolarSystemSceneController {
       }
     }
 
-    // Wire moon parent hierarchies cleanly so moons orbit their host planet
+    // Wire Pluto-Charon shared barycenter and moon equatorial/ecliptic orbital reference planes
+    const plutoEntry = this.entries.get('pluto');
+    const charonEntry = this.entries.get('charon');
+    if (plutoEntry && charonEntry) {
+      const barycenterNode = new TransformNode('barycenter_pluto_charon', this.scene);
+      const barycenterPlaneNode = new TransformNode('barycenterPlane_pluto_charon', this.scene);
+      barycenterPlaneNode.parent = barycenterNode;
+      barycenterPlaneNode.rotation.z = (plutoEntry.body.axialTiltDeg * Math.PI) / 180;
+
+      plutoEntry.orbitRoot.parent = barycenterPlaneNode;
+      plutoEntry.tiltNode.rotation.z = 0; // Avoid double-tilting Pluto relative to barycenterPlaneNode
+      plutoEntry.barycenterNode = barycenterNode;
+      plutoEntry.barycenterPlaneNode = barycenterPlaneNode;
+
+      charonEntry.orbitRoot.parent = barycenterPlaneNode;
+      charonEntry.barycenterPlaneNode = barycenterPlaneNode;
+    }
+
     for (const entry of this.entries.values()) {
-      if (entry.body.parentId) {
+      if (entry.body.parentId && entry.body.id !== 'charon') {
         const parentEntry = this.entries.get(entry.body.parentId);
         if (parentEntry) {
-          entry.orbitRoot.parent = parentEntry.orbitRoot;
+          entry.orbitRoot.parent =
+            entry.body.orbitReferencePlane === 'equatorial'
+              ? parentEntry.tiltNode
+              : parentEntry.orbitRoot;
         }
       }
     }
+
+    this.axialPoleOverlay = buildAxialPoleOverlays(
+      this.scene,
+      this.entries,
+      this.config.overlays.showAxialPoles,
+      this.config.overlays.showMoons,
+    );
+    this.spacecraftOverlay = new SpacecraftOverlayController(
+      this.scene,
+      this.config.overlays.showSpacecraft,
+    );
+    this.spacecraftOverlay.setSelected(this.config.selectedSpacecraftId);
   }
 
-  private applyMeshScale(mesh: Mesh, body: CelestialBody, radius: number): void {
-    if (body.shapeScale) {
-      mesh.scaling.set(
-        radius * body.shapeScale[0],
-        radius * body.shapeScale[1],
-        radius * body.shapeScale[2],
-      );
-    } else {
-      mesh.scaling.set(radius, radius, radius);
-    }
-  }
-
-  private buildOrbitLines(): void {
-    for (const entry of this.entries.values()) {
-      if (entry.orbitLine) {
-        entry.orbitLine.dispose(false, true);
-        entry.orbitLine = undefined;
-      }
-      const {body} = entry;
-      if (body.category === 'star') continue;
-
-      const samples =
-        body.category === 'comet'
-          ? 180
-          : body.category === 'moon'
-            ? 72
-            : 128;
-      const points: Vector3[] = [];
-      const out = {x: 0, y: 0, z: 0};
-
-      // Sample uniformly in eccentric anomaly E so eccentric orbits (Halley, Eris, Pluto)
-      // stay mathematically smooth around perihelion with zero polygonal kinks
-      for (let i = 0; i <= samples; i++) {
-        const eccAnomaly = (i / samples) * Math.PI * 2;
-        computeOrbitalPointAtEccentricAnomaly(body, eccAnomaly, this.config.scaleMode, out);
-        points.push(new Vector3(out.x, out.y, out.z));
-      }
-
-      const line = CreateLines(
-        `orbit_${body.id}`,
-        {points, updatable: false},
-        this.scene,
-      );
-      line.isPickable = false;
-      line.renderingGroupId = 1;
-
-      if (body.parentId) {
-        const parentEntry = this.entries.get(body.parentId);
-        if (parentEntry) {
-          line.parent = parentEntry.orbitRoot;
-        }
-      }
-
-      this.styleOrbitLine(line, body, body.id === this.config.selectedBodyId);
-      entry.orbitLine = line;
-    }
-  }
-
-  private styleOrbitLine(
-    line: Mesh,
-    body: CelestialBody,
-    isSelected: boolean,
-    isHovered = false,
+  private refreshApsidesNodesOverlay(
+    julianDate = elapsedDaysToJulianDate(this.elapsedDays),
   ): void {
-    const linesMesh = line as Mesh & {color?: Color3; alpha?: number};
-    const hasSelectedContext = Boolean(this.config.selectedBodyId);
-    const isChildOfSelected = Boolean(
-      body.parentId && this.config.selectedBodyId && body.parentId === this.config.selectedBodyId,
+    const selectedBody = this.config.selectedBodyId
+      ? BODY_BY_ID.get(this.config.selectedBodyId) ?? null
+      : null;
+    this.apsidesNodesOverlay = rebuildApsidesNodesOverlay(
+      this.scene,
+      selectedBody,
+      this.config.scaleMode,
+      julianDate,
+      this.config.overlays.showApsidesNodes,
+      this.apsidesNodesOverlay,
     );
-
-    if (isSelected) {
-      linesMesh.color = Color3.FromHexString('#38BDF8');
-      linesMesh.alpha = 0.94;
-      return;
-    }
-    if (isHovered) {
-      linesMesh.color = Color3.FromHexString('#7DD3FC');
-      linesMesh.alpha = 0.78;
-      return;
-    }
-    if (isChildOfSelected) {
-      linesMesh.color = Color3.FromHexString('#94A3B8');
-      linesMesh.alpha = 0.44;
-      return;
-    }
-
-    const focusDim = hasSelectedContext ? 0.58 : 1.0;
-    if (body.category === 'comet') {
-      linesMesh.color = Color3.FromHexString('#7DD3FC');
-      linesMesh.alpha = 0.34 * focusDim;
-    } else if (body.category === 'dwarf_planet' || body.category === 'kuiper_object') {
-      linesMesh.color = Color3.FromHexString('#818CF8');
-      linesMesh.alpha = 0.24 * focusDim;
-    } else if (body.category === 'moon') {
-      linesMesh.color = Color3.FromHexString('#94A3B8');
-      linesMesh.alpha = 0.2 * focusDim;
-    } else {
-      linesMesh.color = Color3.FromHexString('#64748B');
-      linesMesh.alpha = 0.3 * focusDim;
-    }
+    this.apsidesNodesOverlay?.updateForCamera(this.camera.position);
   }
 
-  private refreshOrbitStyles(): void {
-    for (const entry of this.entries.values()) {
-      if (entry.orbitLine) {
-        this.styleOrbitLine(
-          entry.orbitLine,
-          entry.body,
-          entry.body.id === this.config.selectedBodyId,
-          entry.body.id === this.hoveredBodyId,
-        );
-      }
-    }
+  private refreshEclipticGridOverlay(): void {
+    this.eclipticGridOverlay = rebuildEclipticGridOverlay(
+      this.scene,
+      this.config.scaleMode,
+      this.isSoftwareGl,
+      this.config.overlays.showEclipticGrid,
+      this.eclipticGridOverlay,
+    );
   }
 
-  private buildAsteroidAndKuiperBelts(): void {
-    this.asteroidBeltMesh?.dispose(false, true);
-    this.kuiperBeltMesh?.dispose(false, true);
-
-    const scaleMode = this.config.scaleMode;
-    const marsOrbit = getVisualOrbitRadius(BODY_BY_ID.get('mars')!, scaleMode);
-    const jupiterOrbit = getVisualOrbitRadius(BODY_BY_ID.get('jupiter')!, scaleMode);
-    const neptuneOrbit = getVisualOrbitRadius(BODY_BY_ID.get('neptune')!, scaleMode);
-    const erisOrbit = getVisualOrbitRadius(BODY_BY_ID.get('eris')!, scaleMode);
-
-    // 1. Main Asteroid Belt (between Mars and Jupiter)
-    const asteroidCount = this.isSoftwareGl ? 280 : 820;
-    const rockProto = CreateIcoSphere(
-      'asteroidBelt',
-      {radius: 0.085, subdivisions: 1},
+  private rebuildScaleOverlays(): void {
+    const orbitJd = elapsedDaysToJulianDate(this.elapsedDays);
+    this.lastOrbitLineJd = orbitJd;
+    rebuildOrbitLines(
       this.scene,
+      this.entries,
+      this.config.scaleMode,
+      this.config.selectedBodyId,
+      this.hoveredBodyId,
+      orbitJd,
     );
-    const rockMat = new StandardMaterial('asteroidMat', this.scene);
-    rockMat.diffuseColor = new Color3(0.36, 0.32, 0.29);
-    rockMat.emissiveColor = new Color3(0.08, 0.075, 0.07);
-    rockMat.specularColor = Color3.Black();
-    rockProto.material = rockMat;
-    rockProto.isPickable = false;
-
-    const rockMatrices = new Float32Array(asteroidCount * 16);
-    let seed = 1337;
-    const nextRand = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
-
-    const innerAst = marsOrbit + (jupiterOrbit - marsOrbit) * 0.24;
-    const outerAst = marsOrbit + (jupiterOrbit - marsOrbit) * 0.72;
-
-    for (let i = 0; i < asteroidCount; i++) {
-      const angle = nextRand() * Math.PI * 2;
-      const rad = innerAst + nextRand() * (outerAst - innerAst);
-      const y = (nextRand() - 0.5) * 2.2;
-      const s = 0.48 + nextRand() * 1.05;
-      const rot = new Vector3(
-        nextRand() * Math.PI,
-        nextRand() * Math.PI,
-        nextRand() * Math.PI,
-      ).toQuaternion();
-      const m = Matrix.Compose(
-        new Vector3(s * 1.15, s * 0.72, s * 0.92),
-        rot,
-        new Vector3(Math.cos(angle) * rad, y, Math.sin(angle) * rad),
-      );
-      m.copyToArray(rockMatrices, i * 16);
-    }
-    rockProto.thinInstanceSetBuffer('matrix', rockMatrices, 16, true);
-    rockProto.thinInstanceRefreshBoundingInfo(true);
-    rockProto.renderingGroupId = 1;
-    rockProto.alwaysSelectAsActiveMesh = true;
-    this.asteroidBeltMesh = rockProto;
-
-    // 2. Kuiper Belt (beyond Neptune out to Eris/Arrokoth)
-    const kuiperCount = this.isSoftwareGl ? 320 : 960;
-    const iceProto = CreateIcoSphere(
-      'kuiperBelt',
-      {radius: 0.13, subdivisions: 1},
+    const belts = rebuildAsteroidAndKuiperBelts(
       this.scene,
+      this.config.scaleMode,
+      this.isSoftwareGl,
+      {
+        asteroidBeltMesh: this.asteroidBeltMesh,
+        kuiperBeltMesh: this.kuiperBeltMesh,
+      },
     );
-    const iceMat = new StandardMaterial('kuiperMat', this.scene);
-    iceMat.diffuseColor = new Color3(0.32, 0.42, 0.54);
-    iceMat.emissiveColor = new Color3(0.08, 0.12, 0.19);
-    iceMat.specularColor = Color3.Black();
-    iceProto.material = iceMat;
-    iceProto.isPickable = false;
-
-    const kuiperMatrices = new Float32Array(kuiperCount * 16);
-    const innerKuiper = neptuneOrbit + 8;
-    const outerKuiper = erisOrbit + 12;
-
-    for (let i = 0; i < kuiperCount; i++) {
-      const angle = nextRand() * Math.PI * 2;
-      const rad = innerKuiper + nextRand() * (outerKuiper - innerKuiper);
-      const y = (nextRand() - 0.5) * 8.5;
-      const s = 0.55 + nextRand() * 1.35;
-      const rot = new Vector3(
-        nextRand() * Math.PI,
-        nextRand() * Math.PI,
-        nextRand() * Math.PI,
-      ).toQuaternion();
-      const m = Matrix.Compose(
-        new Vector3(s, s * 0.8, s * 1.1),
-        rot,
-        new Vector3(Math.cos(angle) * rad, y, Math.sin(angle) * rad),
-      );
-      m.copyToArray(kuiperMatrices, i * 16);
-    }
-    iceProto.thinInstanceSetBuffer('matrix', kuiperMatrices, 16, true);
-    iceProto.thinInstanceRefreshBoundingInfo(true);
-    iceProto.renderingGroupId = 1;
-    iceProto.alwaysSelectAsActiveMesh = true;
-    this.kuiperBeltMesh = iceProto;
-  }
-
-  private buildHabitableZone(): void {
-    this.habitableZoneMesh?.dispose(false, true);
-    const earth = BODY_BY_ID.get('earth')!;
-    const earthOrbit = getVisualOrbitRadius(earth, this.config.scaleMode);
-    const innerR = earthOrbit * 0.86;
-    const outerR = earthOrbit * 1.24;
-
-    const ring = CreateDisc(
-      'habitableZoneDisc',
-      {radius: outerR, tessellation: 72},
+    this.asteroidBeltMesh = belts.asteroidBeltMesh;
+    this.kuiperBeltMesh = belts.kuiperBeltMesh;
+    this.habitableZoneMesh = rebuildHabitableZone(
       this.scene,
+      this.config.scaleMode,
+      this.config.overlays.showHabitableZone,
+      this.habitableZoneMesh,
     );
-    ring.rotation.x = Math.PI / 2;
-    ring.position.y = -0.15;
-    ring.isPickable = false;
-    ring.renderingGroupId = 1;
-
-    const tex = createRingTexture(
-      this.scene,
-      `habitable_${this.config.scaleMode}`,
-      '#10B981',
-      '#059669',
-      0.34,
-    );
-    // Remap inner/outer ratio cleanly via custom canvas annulus
-    const ctx = tex.getContext();
-    const size = 512;
-    ctx.clearRect(0, 0, size, size);
-    const innerPx = (innerR / outerR) * (size / 2);
-    const outerPx = size / 2 - 2;
-    const grad = ctx.createRadialGradient(size / 2, size / 2, innerPx, size / 2, size / 2, outerPx);
-    grad.addColorStop(0, 'rgba(16, 185, 129, 0)');
-    grad.addColorStop(0.22, 'rgba(16, 185, 129, 0.24)');
-    grad.addColorStop(0.55, 'rgba(16, 185, 129, 0.30)');
-    grad.addColorStop(0.85, 'rgba(16, 185, 129, 0.16)');
-    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
-    ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.arc(size / 2, size / 2, outerPx, 0, Math.PI * 2);
-    ctx.fill();
-    tex.update(false);
-
-    const mat = new StandardMaterial('habitableZoneMat', this.scene);
-    mat.disableLighting = true;
-    mat.disableDepthWrite = true;
-    mat.emissiveTexture = tex;
-    mat.opacityTexture = tex;
-    mat.backFaceCulling = false;
-    mat.transparencyMode = Material.MATERIAL_ALPHABLEND;
-    ring.material = mat;
-    ring.isVisible = this.config.overlays.showHabitableZone;
-    this.habitableZoneMesh = ring;
+    this.refreshEclipticGridOverlay();
+    this.refreshApsidesNodesOverlay(orbitJd);
+    this.lastSpacecraftTrajJd = orbitJd;
+    this.spacecraftOverlay?.rebuildTrajectories(orbitJd, this.config.scaleMode);
   }
 
   /**
@@ -1118,6 +1077,42 @@ export class SolarSystemSceneController {
       ignoreDistantMoons,
       preferredParentId,
     );
+  }
+
+  private findSpacecraftNearCssPoint(
+    cssX: number,
+    cssY: number,
+    maxDistPx = 36,
+  ): SpacecraftId | null {
+    if (!this.config.overlays.showSpacecraft || !this.spacecraftOverlay) {
+      return null;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = rect.width || this.canvas.clientWidth;
+    const cssH = rect.height || this.canvas.clientHeight;
+    if (cssW <= 0 || cssH <= 0) return null;
+
+    const transformMatrix = this.scene.getTransformMatrix();
+    const viewport = this.camera.viewport.toGlobal(cssW, cssH);
+    let bestId: SpacecraftId | null = null;
+    let bestDist = maxDistPx;
+
+    this.spacecraftOverlay.forEachVisibleProbe((id, worldPos) => {
+      Vector3.ProjectToRef(
+        worldPos,
+        Matrix.IdentityReadOnly,
+        transformMatrix,
+        viewport,
+        this.scratchProj,
+      );
+      if (this.scratchProj.z < 0 || this.scratchProj.z > 1) return;
+      const dist = Math.hypot(this.scratchProj.x - cssX, this.scratchProj.y - cssY);
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestId = id;
+      }
+    });
+    return bestId;
   }
 
   /**
@@ -1430,11 +1425,12 @@ export class SolarSystemSceneController {
         if (moved > maxTapDrift) return; // Ignore orbit drags
 
         const rect = this.canvas.getBoundingClientRect();
-        const pickedId = this.findBodyNearCssPoint(
-          evt.clientX - rect.left,
-          evt.clientY - rect.top,
-          true,
-        );
+        const cssX = evt.clientX - rect.left;
+        const cssY = evt.clientY - rect.top;
+        const pickedId = this.findBodyNearCssPoint(cssX, cssY, true);
+        const pickedSpacecraftId = !pickedId
+          ? this.findSpacecraftNearCssPoint(cssX, cssY, 38)
+          : null;
 
         const isDoubleTap = now - this.lastTapMs < 320 && this.lastTapBodyId === pickedId;
         this.lastTapMs = now;
@@ -1448,6 +1444,8 @@ export class SolarSystemSceneController {
           } else {
             this.callbacks.onSelectBody(pickedId);
           }
+        } else if (pickedSpacecraftId) {
+          this.callbacks.onSelectSpacecraft?.(pickedSpacecraftId);
         } else if (isDoubleTap) {
           // Double-click / double-tap on empty space returns smoothly to System Overview
           if (this.callbacks.onRequestReset) {
@@ -1461,102 +1459,71 @@ export class SolarSystemSceneController {
   }
 
   private updateSimulationStep(dtSec: number): void {
-    if (this.config.isPlaying && dtSec > 0) {
-      this.elapsedDays += dtSec * this.config.timeScaleDaysPerSec * this.config.timeDirection;
-      this.moonElapsedDays +=
-        dtSec * computeMoonVisualRate(this.config.timeScaleDaysPerSec) * this.config.timeDirection;
-    }
+    const next = stepBodiesSimulation({
+      entries: this.entries,
+      isPlaying: this.config.isPlaying,
+      timeScaleDaysPerSec: this.config.timeScaleDaysPerSec,
+      timeDirection: this.config.timeDirection,
+      scaleMode: this.config.scaleMode,
+      dtSec,
+      elapsedDays: this.elapsedDays,
+      moonElapsedDays: this.moonElapsedDays,
+      coronaBreathPhase: this.coronaBreathPhase,
+      solarPlasmaTime: this.solarPlasmaTime,
+      asteroidBeltMesh: this.asteroidBeltMesh,
+      kuiperBeltMesh: this.kuiperBeltMesh,
+      sunCoronaOuter: this.sunCoronaOuter,
+      scratch: this.scratchDynamics,
+    });
+    this.elapsedDays = next.elapsedDays;
+    this.moonElapsedDays = next.moonElapsedDays;
+    this.coronaBreathPhase = next.coronaBreathPhase;
+    this.solarPlasmaTime = next.solarPlasmaTime;
+    this.sunShaderHandle?.setTime(this.solarPlasmaTime);
 
-    const scaleLerp = dtSec > 0 ? 1 - Math.exp(-5.5 * dtSec) : 1;
-
-    for (const entry of this.entries.values()) {
-      const {body} = entry;
-
-      // Smoothly transition body visual radius when switching Exploration <-> True Scale
-      const radiusDelta = Math.abs(entry.currentRadius - entry.targetRadius);
-      if (radiusDelta > 0) {
-        entry.currentRadius =
-          radiusDelta <= 0.002
-            ? entry.targetRadius
-            : entry.currentRadius + (entry.targetRadius - entry.currentRadius) * scaleLerp;
-        this.applyMeshScale(entry.mesh, body, entry.currentRadius);
-        if (entry.cloudMesh) {
-          entry.cloudMesh.scaling.set(entry.currentRadius, entry.currentRadius, entry.currentRadius);
-        }
-        if (entry.atmosphereMesh) {
-          entry.atmosphereMesh.scaling.set(
-            entry.currentRadius,
-            entry.currentRadius,
-            entry.currentRadius,
-          );
-        }
-        if (entry.ringMesh) {
-          entry.ringMesh.scaling.set(entry.currentRadius, entry.currentRadius, entry.currentRadius);
-        }
-        if (body.category === 'star') {
-          const coronaScale = entry.currentRadius / body.visual.explorationRadius;
-          for (const halo of entry.extraMeshes) {
-            halo.scaling.set(coronaScale, coronaScale, coronaScale);
-          }
-        }
-      }
-
-      // Compute 3D Keplerian orbital position (calm visual cadence for moons so they are watchable & selectable)
-      const isMoon = body.parentId !== null;
-      computeOrbitalPosition(
-        body,
-        isMoon ? this.moonElapsedDays : this.elapsedDays,
-        this.config.scaleMode,
-        this.scratchOrbit,
-        isMoon,
+    const saturnEntry = this.entries.get('saturn');
+    if (saturnEntry) {
+      saturnEntry.orbitRoot.computeWorldMatrix(true);
+      saturnEntry.tiltNode.computeWorldMatrix(true);
+      Vector3.TransformNormalToRef(
+        Axis.Y,
+        saturnEntry.tiltNode.getWorldMatrix(),
+        this.scratchRingNormal,
       );
-      entry.orbitRoot.position.set(this.scratchOrbit.x, this.scratchOrbit.y, this.scratchOrbit.z);
-
-      // Axial spin (retrograde spins rotate negatively; Haumea spins rapidly!)
-      if (dtSec > 0 && body.rotationPeriodHours !== 0) {
-        const spinDir = body.rotationPeriodHours < 0 ? -1 : 1;
-        const speedNorm = Math.min(2.6, 24 / Math.abs(body.rotationPeriodHours));
-        const visualSpinRate =
-          (this.config.isPlaying ? 0.65 : 0.18) * speedNorm * spinDir;
-        entry.mesh.rotation.y += visualSpinRate * dtSec;
-        if (entry.cloudMesh) {
-          entry.cloudMesh.rotation.y += visualSpinRate * 1.18 * dtSec;
-        }
-      }
-
-      // Orient Halley's Comet tail strictly away from the Sun and scale gently with solar proximity
-      if (entry.cometTailNode) {
-        this.scratchDir.copyFrom(entry.orbitRoot.position);
-        const sunDist = this.scratchDir.length();
-        if (sunDist > 0.1) {
-          this.scratchDir.scaleInPlace(1 / sunDist);
-          this.scratchDir.scaleToRef(10, this.scratchLookTarget);
-          this.scratchLookTarget.addInPlace(entry.orbitRoot.position);
-          entry.cometTailNode.lookAt(this.scratchLookTarget);
-          const tailScale = Math.max(0.36, Math.min(1.25, 1.32 - sunDist / 135));
-          entry.cometTailNode.scaling.set(tailScale, tailScale, tailScale);
-        }
-      }
-    }
-
-    // Subtle slow drift of asteroid & Kuiper belts + smooth billboard-safe solar corona breathing
-    if (this.config.isPlaying && dtSec > 0) {
-      if (this.asteroidBeltMesh) {
-        this.asteroidBeltMesh.rotation.y += 0.014 * dtSec * this.config.timeDirection;
-      }
-      if (this.kuiperBeltMesh) {
-        this.kuiperBeltMesh.rotation.y += 0.003 * dtSec * this.config.timeDirection;
+      this.scratchRingNormal.normalize();
+      const saturnPos = saturnEntry.orbitRoot.position;
+      const r = saturnEntry.currentRadius;
+      this.saturnRingShaderHandle?.updateShadowParams(
+        saturnPos.x,
+        saturnPos.y,
+        saturnPos.z,
+        r,
+        this.scratchRingNormal.x,
+        this.scratchRingNormal.y,
+        this.scratchRingNormal.z,
+      );
+      const ringCfg = saturnEntry.body.ringConfig;
+      if (this.saturnRingShadowPlugin && ringCfg) {
+        const outerR = r * ringCfg.outerMultiplier;
+        const innerR = outerR * 0.44;
+        this.saturnRingShadowPlugin.updateRingShadow(
+          saturnPos.x,
+          saturnPos.y,
+          saturnPos.z,
+          innerR,
+          this.scratchRingNormal.x,
+          this.scratchRingNormal.y,
+          this.scratchRingNormal.z,
+          outerR,
+        );
       }
     }
-    if (this.sunCoronaOuter && dtSec > 0) {
-      this.coronaBreathPhase += dtSec * 0.9;
-      const sunEntry = this.entries.get('sun');
-      const baseScale = sunEntry
-        ? sunEntry.currentRadius / sunEntry.body.visual.explorationRadius
-        : 1;
-      const pulse = baseScale * (1 + 0.024 * Math.sin(this.coronaBreathPhase));
-      this.sunCoronaOuter.scaling.set(pulse, pulse, pulse);
-    }
+
+    this.spacecraftOverlay?.updateForEpoch(
+      elapsedDaysToJulianDate(this.elapsedDays),
+      this.config.scaleMode,
+      this.camera.position,
+    );
   }
 
   private syncAdaptiveSensitivities(): void {
@@ -1578,6 +1545,17 @@ export class SolarSystemSceneController {
         entry.orbitRoot.computeWorldMatrix(true);
         this.desiredTarget.copyFrom(entry.orbitRoot.getAbsolutePosition());
       }
+      Vector3.LerpToRef(this.currentTarget, this.desiredTarget, dampFly, this.currentTarget);
+      this.camera.setTarget(this.currentTarget);
+    } else if (
+      this.config.selectedSpacecraftId &&
+      this.config.overlays.showSpacecraft &&
+      this.spacecraftOverlay?.getProbeWorldPositionInto(
+        this.config.selectedSpacecraftId,
+        this.scratchSpacecraftWorld,
+      )
+    ) {
+      this.desiredTarget.copyFrom(this.scratchSpacecraftWorld);
       Vector3.LerpToRef(this.currentTarget, this.desiredTarget, dampFly, this.currentTarget);
       this.camera.setTarget(this.currentTarget);
     } else if (this.isFlyingTarget) {
@@ -1625,6 +1603,7 @@ export class SolarSystemSceneController {
     }
 
     this.syncAdaptiveSensitivities();
+    this.apsidesNodesOverlay?.updateForCamera(this.camera.position);
   }
 
   private projectLabelsNow(): void {
@@ -1692,7 +1671,9 @@ export class SolarSystemSceneController {
                 ? 80
                 : body.category === 'rocky_planet'
                   ? 70
-                  : body.category === 'comet' || body.category === 'dwarf_planet'
+                  : body.category === 'comet' ||
+                      body.category === 'dwarf_planet' ||
+                      body.category === 'asteroid'
                     ? 55
                     : 40;
 
@@ -1732,33 +1713,115 @@ export class SolarSystemSceneController {
       this.lastProjectedLabels = placed;
       this.callbacks.onLabelsProject(placed);
     }
+
+    // Project active historic spacecraft DOM callout chips when enabled
+    if (this.config.overlays.showSpacecraft && this.spacecraftOverlay) {
+      const nextProbeLabels: ProjectedSpacecraftLabel[] = [];
+      this.spacecraftOverlay.forEachVisibleProbe((id, worldPos) => {
+        this.scratchPos.copyFrom(worldPos);
+        this.scratchPos.y += 1.05;
+        Vector3.ProjectToRef(
+          this.scratchPos,
+          Matrix.IdentityReadOnly,
+          transformMatrix,
+          viewport,
+          this.scratchProj,
+        );
+        const inFront = this.scratchProj.z >= 0 && this.scratchProj.z <= 1;
+        const inBounds =
+          this.scratchProj.x > 34 &&
+          this.scratchProj.x < cssW - 34 &&
+          this.scratchProj.y > 54 &&
+          this.scratchProj.y < cssH - 76;
+        if (inFront && inBounds) {
+          nextProbeLabels.push({
+            id,
+            x: Math.round(this.scratchProj.x),
+            y: Math.round(this.scratchProj.y),
+            visible: true,
+          });
+        }
+      });
+
+      const prevProbes = this.lastProjectedSpacecraftLabels;
+      let probesChanged = nextProbeLabels.length !== prevProbes.length;
+      if (!probesChanged) {
+        for (let i = 0; i < nextProbeLabels.length; i++) {
+          if (
+            nextProbeLabels[i].id !== prevProbes[i].id ||
+            nextProbeLabels[i].x !== prevProbes[i].x ||
+            nextProbeLabels[i].y !== prevProbes[i].y
+          ) {
+            probesChanged = true;
+            break;
+          }
+        }
+      }
+      if (probesChanged) {
+        this.lastProjectedSpacecraftLabels = nextProbeLabels;
+        this.callbacks.onSpacecraftLabelsProject?.(nextProbeLabels);
+      }
+    } else if (this.lastProjectedSpacecraftLabels.length > 0) {
+      this.lastProjectedSpacecraftLabels = [];
+      this.callbacks.onSpacecraftLabelsProject?.([]);
+    }
   }
 
   public updateConfig(next: SceneSimulationConfig): void {
     const scaleChanged = next.scaleMode !== this.config.scaleMode;
     const selectedChanged = next.selectedBodyId !== this.config.selectedBodyId;
+    const spacecraftChanged = next.selectedSpacecraftId !== this.config.selectedSpacecraftId;
+    const prevOverlays = this.config.overlays;
+    const showSpacecraftChanged =
+      next.overlays.showSpacecraft !== prevOverlays.showSpacecraft;
     this.config = next;
 
     if (scaleChanged) {
       for (const entry of this.entries.values()) {
         entry.targetRadius = getVisualRadius(entry.body, next.scaleMode);
       }
-      this.buildOrbitLines();
-      this.buildAsteroidAndKuiperBelts();
-      this.buildHabitableZone();
+      this.rebuildScaleOverlays();
       this.applyOverlays(next.overlays);
       if (next.selectedBodyId) {
         this.focusBody(next.selectedBodyId);
+      } else if (next.selectedSpacecraftId && next.overlays.showSpacecraft) {
+        this.focusSpacecraft(next.selectedSpacecraftId);
       } else {
         this.resetCameraView();
       }
     }
 
     if (selectedChanged) {
-      this.refreshOrbitStyles();
+      refreshOrbitStyles(this.entries, next.selectedBodyId, this.hoveredBodyId);
       if (next.selectedBodyId) {
         this.focusBody(next.selectedBodyId);
       }
+    }
+
+    if (spacecraftChanged) {
+      this.spacecraftOverlay?.setSelected(next.selectedSpacecraftId);
+      if (next.selectedSpacecraftId && next.overlays.showSpacecraft) {
+        this.focusSpacecraft(next.selectedSpacecraftId);
+      }
+    }
+
+    if (showSpacecraftChanged) {
+      const jd = elapsedDaysToJulianDate(this.elapsedDays);
+      this.lastSpacecraftTrajJd = jd;
+      this.spacecraftOverlay?.setVisible(next.overlays.showSpacecraft, jd, next.scaleMode);
+      this.spacecraftOverlay?.updateForEpoch(jd, next.scaleMode, this.camera.position);
+      this.projectLabelsNow();
+    }
+
+    if (
+      !scaleChanged &&
+      (selectedChanged || next.overlays.showApsidesNodes !== prevOverlays.showApsidesNodes)
+    ) {
+      this.refreshApsidesNodesOverlay();
+    }
+
+    if (!scaleChanged && next.overlays.showEclipticGrid !== prevOverlays.showEclipticGrid) {
+      this.refreshEclipticGridOverlay();
     }
 
     this.applyOverlays(next.overlays);
@@ -1767,7 +1830,7 @@ export class SolarSystemSceneController {
   public setHoveredBody(bodyId: string | null): void {
     if (this.hoveredBodyId === bodyId) return;
     this.hoveredBodyId = bodyId;
-    this.refreshOrbitStyles();
+    refreshOrbitStyles(this.entries, this.config.selectedBodyId, this.hoveredBodyId);
     this.callbacks.onHoverBody?.(bodyId);
   }
 
@@ -1803,6 +1866,12 @@ export class SolarSystemSceneController {
       if (entry.orbitLine) {
         entry.orbitLine.isVisible = overlays.showOrbits && (!isMoon || overlays.showMoons);
       }
+      if (entry.binaryOrbitLine) {
+        entry.binaryOrbitLine.isVisible = overlays.showOrbits && overlays.showMoons;
+      }
+      if (entry.axialPoleNode) {
+        entry.axialPoleNode.setEnabled(overlays.showAxialPoles && (!isMoon || overlays.showMoons));
+      }
     }
     if (this.asteroidBeltMesh) {
       this.asteroidBeltMesh.isVisible = overlays.showBelts;
@@ -1816,6 +1885,10 @@ export class SolarSystemSceneController {
     if (!overlays.showLabels) {
       this.lastProjectedLabels = [];
       this.callbacks.onLabelsProject([]);
+      if (this.lastProjectedSpacecraftLabels.length > 0) {
+        this.lastProjectedSpacecraftLabels = [];
+        this.callbacks.onSpacecraftLabelsProject?.([]);
+      }
     }
   }
 
@@ -1824,14 +1897,21 @@ export class SolarSystemSceneController {
     const entry = this.entries.get(bodyId);
     if (!entry || entry.texturesHydrated) return;
 
-    const bodyTex = createBodyTexture(this.scene, entry.body, this.textureQuality);
-    entry.material.diffuseColor = Color3.White();
-    entry.material.diffuseTexture = bodyTex;
+    if (isStandardMaterial(entry.material)) {
+      const bodyTex = createBodyTexture(this.scene, entry.body, this.textureQuality);
+      entry.material.diffuseColor = Color3.White();
+      entry.material.diffuseTexture = bodyTex;
 
-    const bumpTex = createBodyBumpTexture(this.scene, entry.body, this.textureQuality);
-    if (bumpTex) {
-      bumpTex.level = 0.48;
-      entry.material.bumpTexture = bumpTex;
+      const bumpTex = createBodyBumpTexture(this.scene, entry.body, this.textureQuality);
+      if (bumpTex) {
+        bumpTex.level = 0.48;
+        entry.material.bumpTexture = bumpTex;
+      }
+
+      if (entry.body.id === 'earth' && this.earthNightLightsPlugin) {
+        const nightTex = createEarthNightLightsTexture(this.scene, this.textureQuality);
+        this.earthNightLightsPlugin.setNightTexture(nightTex);
+      }
     }
 
     if (entry.body.id === 'earth' && entry.cloudMaterial && entry.cloudMesh) {
@@ -1905,6 +1985,30 @@ export class SolarSystemSceneController {
     }
   }
 
+  public focusSpacecraft(spacecraftId: SpacecraftId): void {
+    this.zoomTargetBodyId = null;
+    if (!this.spacecraftOverlay || !this.config.overlays.showSpacecraft) return;
+    const jd = elapsedDaysToJulianDate(this.elapsedDays);
+    this.spacecraftOverlay.updateForEpoch(jd, this.config.scaleMode, this.camera.position);
+    if (
+      !this.spacecraftOverlay.getProbeWorldPositionInto(
+        spacecraftId,
+        this.scratchSpacecraftWorld,
+      )
+    ) {
+      return;
+    }
+
+    this.camera.lowerRadiusLimit = 1.2;
+    this.camera.upperRadiusLimit = this.config.scaleMode === 'proportional' ? 680 : 480;
+    this.desiredTarget.copyFrom(this.scratchSpacecraftWorld);
+    this.desiredRadius = this.config.scaleMode === 'proportional' ? 14 : 9.5;
+    this.desiredBeta = 1.18;
+    this.isFlyingTarget = true;
+    this.isFlyingRadius = true;
+    this.isFlyingBeta = true;
+  }
+
   public zoomByStep(direction: 'in' | 'out'): void {
     const activeTargetId = this.zoomTargetBodyId ?? this.config.selectedBodyId;
     const body = activeTargetId ? BODY_BY_ID.get(activeTargetId) ?? null : null;
@@ -1931,10 +2035,57 @@ export class SolarSystemSceneController {
     this.isFlyingBeta = true;
   }
 
+  public setElapsedDays(targetElapsedDays: number): void {
+    if (this.disposed || !Number.isFinite(targetElapsedDays)) return;
+    this.elapsedDays = targetElapsedDays;
+    const targetJd = elapsedDaysToJulianDate(targetElapsedDays);
+
+    // Refresh osculating orbit curves when jumping across multi-year spans
+    if (Math.abs(targetJd - this.lastOrbitLineJd) > 365) {
+      this.lastOrbitLineJd = targetJd;
+      rebuildOrbitLines(
+        this.scene,
+        this.entries,
+        this.config.scaleMode,
+        this.config.selectedBodyId,
+        this.hoveredBodyId,
+        targetJd,
+      );
+      this.applyOverlays(this.config.overlays);
+    }
+
+    if (this.config.overlays.showApsidesNodes && this.config.selectedBodyId) {
+      this.refreshApsidesNodesOverlay(targetJd);
+    }
+
+    if (
+      this.config.overlays.showSpacecraft &&
+      Math.abs(targetJd - this.lastSpacecraftTrajJd) > 30
+    ) {
+      this.lastSpacecraftTrajJd = targetJd;
+      this.spacecraftOverlay?.rebuildTrajectories(targetJd, this.config.scaleMode);
+    }
+
+    this.updateSimulationStep(0);
+    if (
+      this.config.selectedSpacecraftId &&
+      this.config.overlays.showSpacecraft &&
+      this.spacecraftOverlay?.getProbeWorldPositionInto(
+        this.config.selectedSpacecraftId,
+        this.scratchSpacecraftWorld,
+      )
+    ) {
+      this.desiredTarget.copyFrom(this.scratchSpacecraftWorld);
+      this.isFlyingTarget = true;
+    }
+    this.scene.render();
+    this.projectLabelsNow();
+    this.callbacks.onDateUpdate(this.elapsedDays);
+  }
+
   public resetElapsedDays(): void {
-    this.elapsedDays = 0;
     this.moonElapsedDays = 0;
-    this.callbacks.onDateUpdate(0);
+    this.setElapsedDays(getLiveNowElapsedDays());
   }
 
   /** Read-only snapshot used by automated browser verification tests */
@@ -1994,6 +2145,26 @@ export class SolarSystemSceneController {
     window.removeEventListener('resize', this.handleResize);
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+    this.axialPoleOverlay?.dispose();
+    this.axialPoleOverlay = null;
+    this.apsidesNodesOverlay?.dispose();
+    this.apsidesNodesOverlay = null;
+    this.eclipticGridOverlay?.dispose();
+    this.eclipticGridOverlay = null;
+    this.sunShaderHandle?.dispose();
+    this.sunShaderHandle = null;
+    this.saturnRingShaderHandle?.dispose();
+    this.saturnRingShaderHandle = null;
+    this.saturnRingShadowPlugin?.dispose();
+    this.saturnRingShadowPlugin = null;
+    this.earthNightLightsPlugin?.dispose(true);
+    this.earthNightLightsPlugin = null;
+    for (const tailShader of this.cometTailShaderHandles) {
+      tailShader.dispose();
+    }
+    this.cometTailShaderHandles.length = 0;
+    this.spacecraftOverlay?.dispose();
+    this.spacecraftOverlay = null;
     this.pickableMap.clear();
     this.entries.clear();
     this.scene.dispose();

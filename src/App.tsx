@@ -5,26 +5,33 @@ import {ErrorBoundary} from './components/ErrorBoundary';
 import {OfflineIndicator} from './components/OfflineIndicator';
 import {QuizBanner} from './components/QuizBanner';
 import {SimulationDock} from './components/SimulationDock';
+import {SpacecraftInspectorPanel} from './components/SpacecraftInspectorPanel';
 import {
   SolarSystemViewport,
+  type EpochJumpSignal,
   type OrbitNudgeSignal,
   type ZoomSignal,
 } from './components/SolarSystemViewport';
 import {TopBar, type WorkspaceMode} from './components/TopBar';
 import {DICTIONARY} from './data/i18n';
 import {BODY_BY_ID, SOLAR_SYSTEM_BODIES} from './data/solarSystemData';
+import {SPACECRAFT_BY_ID} from './data/spacecraftData';
 import type {SceneSimulationConfig} from './engine/solarSystemScene';
 import type {
   FilterCategory,
   Language,
   ScaleMode,
+  SpacecraftId,
   VisualOverlaySettings,
 } from './types/astronomy';
 import {
+  DEFAULT_VISUAL_OVERLAYS,
   filterBodiesByCategory,
+  isVisualOverlaySettings,
   loadStoredValue,
   saveStoredValue,
 } from './utils/astronomyMath';
+import {getLiveNowElapsedDays} from './utils/ephemerisMath';
 import {stepCatalogBodyId} from './utils/cameraMath';
 import {
   advanceQuizQuestion,
@@ -36,6 +43,7 @@ import {
 const STORAGE_LANG = 'helios3d_lang';
 const STORAGE_LIM = 'helios3d_lim';
 const STORAGE_QUIZ_BEST = 'helios3d_quiz_best';
+const STORAGE_OVERLAYS = 'helios3d_overlays';
 const ALL_BODY_IDS = SOLAR_SYSTEM_BODIES.map((b) => b.id);
 
 function isLanguage(value: unknown): value is Language {
@@ -66,11 +74,12 @@ function HeliosApp() {
 
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>('explore');
   const [selectedBodyId, setSelectedBodyId] = useState<string | null>(null);
+  const [selectedSpacecraftId, setSelectedSpacecraftId] = useState<SpacecraftId | null>(null);
   const [hoveredBodyId, setHoveredBodyId] = useState<string | null>(null);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('overview');
   const [compareTargetId, setCompareTargetId] = useState<string>('jupiter');
 
-  // Filter & Search state for the 27 bodies
+  // Filter & Search state for the 32 bodies
   const [filterCategory, setFilterCategory] = useState<FilterCategory>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -78,23 +87,25 @@ function HeliosApp() {
   const [earthWeightKg, setEarthWeightKg] = useState<number>(60);
   const [earthAgeYears, setEarthAgeYears] = useState<number>(15);
 
-  // Simulation time, scale & layers
+  // Simulation time, scale & layers (startup anchored to real current UTC date & time)
+  const [initialElapsedDays] = useState<number>(() => getLiveNowElapsedDays());
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [timeScaleDaysPerSec, setTimeScaleDaysPerSec] = useState<number>(12);
   const [timeDirection, setTimeDirection] = useState<1 | -1>(1);
-  const [elapsedDays, setElapsedDays] = useState<number>(0);
+  const [elapsedDays, setElapsedDays] = useState<number>(initialElapsedDays);
   const [scaleMode, setScaleMode] = useState<ScaleMode>('exploration');
   const [resetSignal, setResetSignal] = useState<number>(0);
   const [recenterSignal, setRecenterSignal] = useState<number>(0);
   const [zoomSignal, setZoomSignal] = useState<ZoomSignal | null>(null);
   const [orbitNudgeSignal, setOrbitNudgeSignal] = useState<OrbitNudgeSignal | null>(null);
-  const [overlays, setOverlays] = useState<VisualOverlaySettings>({
-    showOrbits: true,
-    showLabels: true,
-    showBelts: true,
-    showHabitableZone: false,
-    showMoons: true,
-  });
+  const [epochJumpSignal, setEpochJumpSignal] = useState<EpochJumpSignal | null>(null);
+  const [overlays, setOverlays] = useState<VisualOverlaySettings>(() =>
+    loadStoredValue<VisualOverlaySettings>(
+      STORAGE_OVERLAYS,
+      DEFAULT_VISUAL_OVERLAYS,
+      isVisualOverlaySettings,
+    ),
+  );
 
   // 3D Quiz Engine state
   const [quiz, setQuiz] = useState<QuizState>(() =>
@@ -118,6 +129,10 @@ function HeliosApp() {
     saveStoredValue(STORAGE_QUIZ_BEST, quiz.bestScore);
   }, [quiz.bestScore]);
 
+  useEffect(() => {
+    saveStoredValue(STORAGE_OVERLAYS, overlays);
+  }, [overlays]);
+
   const filteredBodies = useMemo(
     () => filterBodiesByCategory(SOLAR_SYSTEM_BODIES, filterCategory, searchQuery),
     [filterCategory, searchQuery],
@@ -128,6 +143,11 @@ function HeliosApp() {
     [selectedBodyId],
   );
 
+  const selectedSpacecraft = useMemo(
+    () => (selectedSpacecraftId ? SPACECRAFT_BY_ID.get(selectedSpacecraftId) ?? null : null),
+    [selectedSpacecraftId],
+  );
+
   const sceneConfig = useMemo<SceneSimulationConfig>(
     () => ({
       isPlaying,
@@ -136,18 +156,43 @@ function HeliosApp() {
       scaleMode,
       overlays,
       selectedBodyId,
+      selectedSpacecraftId,
     }),
-    [isPlaying, timeScaleDaysPerSec, timeDirection, scaleMode, overlays, selectedBodyId],
+    [
+      isPlaying,
+      timeScaleDaysPerSec,
+      timeDirection,
+      scaleMode,
+      overlays,
+      selectedBodyId,
+      selectedSpacecraftId,
+    ],
   );
 
   const handleSelectBody = useCallback(
     (bodyId: string) => {
+      setSelectedSpacecraftId(null);
       setSelectedBodyId(bodyId);
       if (workspaceMode === 'quiz') {
         setQuiz((prev) => evaluateQuizPick(prev, bodyId));
       }
       if (typeof window !== 'undefined' && window.innerWidth < 768) {
         // Close mobile catalog drawer after picking a body so inspector or quiz feedback is unobstructed
+        setIsCatalogOpen(false);
+      }
+    },
+    [workspaceMode],
+  );
+
+  const handleSelectSpacecraft = useCallback(
+    (spacecraftId: SpacecraftId) => {
+      setSelectedBodyId(null);
+      setSelectedSpacecraftId(spacecraftId);
+      setOverlays((prev) => (prev.showSpacecraft ? prev : {...prev, showSpacecraft: true}));
+      if (workspaceMode === 'quiz') {
+        setWorkspaceMode('explore');
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
         setIsCatalogOpen(false);
       }
     },
@@ -174,6 +219,7 @@ function HeliosApp() {
       setIsZenMode(false);
       setWorkspaceMode(mode);
       if (mode === 'compare') {
+        setSelectedSpacecraftId(null);
         setInspectorTab('compare');
         if (!selectedBodyId) {
           setSelectedBodyId('earth');
@@ -184,6 +230,7 @@ function HeliosApp() {
       } else if (mode === 'quiz') {
         setQuiz((prev) => createInitialQuizState(prev.bestScore));
         setSelectedBodyId(null);
+        setSelectedSpacecraftId(null);
         setResetSignal((n) => n + 1);
       } else {
         setInspectorTab('overview');
@@ -194,6 +241,7 @@ function HeliosApp() {
 
   const handleResetSystem = useCallback(() => {
     setSelectedBodyId(null);
+    setSelectedSpacecraftId(null);
     setResetSignal((n) => n + 1);
   }, []);
 
@@ -206,8 +254,26 @@ function HeliosApp() {
   }, []);
 
   const handleToggleOverlay = useCallback((key: keyof VisualOverlaySettings) => {
-    setOverlays((prev) => ({...prev, [key]: !prev[key]}));
+    setOverlays((prev) => {
+      const nextVal = !prev[key];
+      if (key === 'showSpacecraft' && !nextVal) {
+        setSelectedSpacecraftId(null);
+      }
+      return {...prev, [key]: nextVal};
+    });
   }, []);
+
+  const handleJumpToEpoch = useCallback((targetElapsedDays: number) => {
+    setElapsedDays(targetElapsedDays);
+    setEpochJumpSignal((prev) => ({
+      elapsedDays: targetElapsedDays,
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  }, []);
+
+  const handleJumpToLiveNow = useCallback(() => {
+    handleJumpToEpoch(getLiveNowElapsedDays());
+  }, [handleJumpToEpoch]);
 
   // Keyboard shortcuts: Space, +/-, Arrows (orbit), [/] (prev/next body), H (cinema/zen), R (reset), Escape
   useEffect(() => {
@@ -258,8 +324,9 @@ function HeliosApp() {
           setIsZenMode(false);
         } else if (workspaceMode === 'quiz') {
           setWorkspaceMode('explore');
-        } else if (selectedBodyId) {
+        } else if (selectedBodyId || selectedSpacecraftId) {
           setSelectedBodyId(null);
+          setSelectedSpacecraftId(null);
           setResetSignal((n) => n + 1);
         } else if (typeof window !== 'undefined' && window.innerWidth < 768 && isCatalogOpen) {
           setIsCatalogOpen(false);
@@ -268,7 +335,15 @@ function HeliosApp() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [workspaceMode, isZenMode, selectedBodyId, isCatalogOpen, handleResetSystem, handleStepBody]);
+  }, [
+    workspaceMode,
+    isZenMode,
+    selectedBodyId,
+    selectedSpacecraftId,
+    isCatalogOpen,
+    handleResetSystem,
+    handleStepBody,
+  ]);
 
   return (
     <div
@@ -295,6 +370,7 @@ function HeliosApp() {
         {/* Always-alive full-viewport Babylon.js 3D Planetarium */}
         <SolarSystemViewport
           config={sceneConfig}
+          initialElapsedDays={initialElapsedDays}
           language={language}
           dict={dict}
           isLimMode={isLimMode}
@@ -304,7 +380,9 @@ function HeliosApp() {
           recenterSignal={recenterSignal}
           zoomSignal={zoomSignal}
           orbitNudgeSignal={orbitNudgeSignal}
+          epochJumpSignal={epochJumpSignal}
           onSelectBody={handleSelectBody}
+          onSelectSpacecraft={handleSelectSpacecraft}
           onHoverBody={setHoveredBodyId}
           onRequestReset={handleResetSystem}
           onDateUpdate={setElapsedDays}
@@ -317,7 +395,7 @@ function HeliosApp() {
           </div>
         )}
 
-        {/* Left Celestial Catalog (27 bodies with category filters & search) */}
+        {/* Left Celestial Catalog (32 bodies with category filters & search) */}
         <CatalogSidebar
           bodies={filteredBodies}
           selectedBodyId={selectedBodyId}
@@ -368,6 +446,7 @@ function HeliosApp() {
             compareTargetId={compareTargetId}
             earthWeightKg={earthWeightKg}
             earthAgeYears={earthAgeYears}
+            elapsedDays={elapsedDays}
             language={language}
             dict={dict}
             isLimMode={isLimMode}
@@ -385,6 +464,24 @@ function HeliosApp() {
           />
         )}
 
+        {/* Right / Bottom Historic Spacecraft Inspector Panel */}
+        {selectedSpacecraft && !selectedBody && workspaceMode !== 'quiz' && !isZenMode && (
+          <SpacecraftInspectorPanel
+            spacecraft={selectedSpacecraft}
+            elapsedDays={elapsedDays}
+            language={language}
+            dict={dict}
+            isLimMode={isLimMode}
+            onSelectSpacecraft={handleSelectSpacecraft}
+            onJumpToEpoch={handleJumpToEpoch}
+            onRecenter={handleRecenterBody}
+            onClose={() => {
+              setSelectedSpacecraftId(null);
+              setResetSignal((n) => n + 1);
+            }}
+          />
+        )}
+
         {/* Bottom Time, Scale & Visual Overlay Dock */}
         <SimulationDock
           isPlaying={isPlaying}
@@ -393,6 +490,7 @@ function HeliosApp() {
           elapsedDays={elapsedDays}
           scaleMode={scaleMode}
           overlays={overlays}
+          selectedSpacecraftId={selectedSpacecraftId}
           isZenMode={isZenMode}
           language={language}
           dict={dict}
@@ -401,6 +499,9 @@ function HeliosApp() {
           onChangeSpeed={setTimeScaleDaysPerSec}
           onChangeScale={setScaleMode}
           onToggleOverlay={handleToggleOverlay}
+          onSelectSpacecraft={handleSelectSpacecraft}
+          onJumpToEpoch={handleJumpToEpoch}
+          onJumpToLiveNow={handleJumpToLiveNow}
           onToggleZenMode={() => setIsZenMode((z) => !z)}
           onZoomIn={handleZoomIn}
           onZoomOut={handleZoomOut}

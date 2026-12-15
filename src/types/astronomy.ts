@@ -8,6 +8,7 @@ export type BodyCategory =
   | 'gas_giant'
   | 'ice_giant'
   | 'dwarf_planet'
+  | 'asteroid'
   | 'moon'
   | 'kuiper_object'
   | 'comet';
@@ -20,6 +21,8 @@ export type FilterCategory =
   | 'kuiper_comets';
 
 export type BodyShape = 'sphere' | 'ellipsoid' | 'contact_binary' | 'irregular';
+
+export type OrbitReferencePlane = 'ecliptic' | 'equatorial';
 
 export interface BilingualText {
   readonly it: string;
@@ -60,8 +63,12 @@ export interface CelestialBody {
   readonly orbitalPeriodDays: number;
   /** Sidereal rotation period in hours (negative indicates retrograde axial spin) */
   readonly rotationPeriodHours: number;
+  /** Whether the body is synchronously tidally locked to its parent or binary partner */
+  readonly tidallyLocked: boolean;
   /** Axial tilt (obliquity) in degrees */
   readonly axialTiltDeg: number;
+  /** Reference plane for orbital inclination ('equatorial' around host planet tilt or 'ecliptic') */
+  readonly orbitReferencePlane: OrbitReferencePlane;
   /** Orbital inclination to ecliptic (or parent equator for moons) in degrees */
   readonly orbitalInclinationDeg: number;
   /** Orbital eccentricity (0 = circular, < 1 = elliptical) */
@@ -94,8 +101,10 @@ export interface CelestialBody {
       | 'io'
       | 'europa'
       | 'titan'
+      | 'iapetus'
       | 'pluto'
       | 'icy'
+      | 'vesta'
       | 'red_kbo'
       | 'comet';
   };
@@ -113,6 +122,47 @@ export interface VisualOverlaySettings {
   readonly showBelts: boolean;
   readonly showHabitableZone: boolean;
   readonly showMoons: boolean;
+  readonly showAxialPoles: boolean;
+  readonly showApsidesNodes: boolean;
+  readonly showEclipticGrid: boolean;
+  readonly showSpacecraft: boolean;
+}
+
+export type SpacecraftId =
+  | 'voyager_1'
+  | 'voyager_2'
+  | 'new_horizons'
+  | 'parker_solar_probe';
+
+export type SpacecraftStatus = 'active' | 'interstellar' | 'pre_launch';
+
+export interface SpacecraftMilestone {
+  readonly id: string;
+  readonly isoDate: string;
+  readonly jd: number;
+  readonly label: BilingualText;
+  readonly detail: BilingualText;
+}
+
+export interface SpacecraftDefinition {
+  readonly id: SpacecraftId;
+  readonly name: BilingualText;
+  readonly subtitle: BilingualText;
+  readonly agency: string;
+  readonly launchIsoDate: string;
+  readonly launchJd: number;
+  readonly heliopauseJd?: number;
+  readonly accentColor: string;
+  readonly summary: BilingualText;
+  readonly milestones: readonly SpacecraftMilestone[];
+  readonly sourceCitation: string;
+}
+
+export interface ProjectedSpacecraftLabel {
+  readonly id: SpacecraftId;
+  readonly x: number;
+  readonly y: number;
+  readonly visible: boolean;
 }
 
 export interface QuizQuestion {
@@ -131,6 +181,19 @@ export interface PlanetaryExperienceResult {
   readonly distanceFromEarthKm: number;
   readonly jetFlightHours: number;
   readonly probeFlightDays: number;
+}
+
+export interface LiveBodyTelemetry {
+  readonly julianDate: number;
+  readonly distanceFromSunAU: number;
+  readonly distanceFromSunMillionKm: number;
+  readonly distanceFromEarthAU: number;
+  readonly distanceFromEarthMillionKm: number;
+  readonly lightTimeFromEarthSeconds: number;
+  readonly lightTimeFromSunSeconds: number;
+  readonly orbitalSpeedKmS: number | null;
+  readonly trueAnomalyDeg: number | null;
+  readonly inheritsHostState: boolean;
 }
 
 export interface BodyComparisonResult {

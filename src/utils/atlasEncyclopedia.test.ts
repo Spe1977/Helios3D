@@ -22,7 +22,7 @@ function assertBilingual(text: BilingualText, label: string, minLen = 10): void 
   );
 }
 
-test('Atlas Coverage — exact 1-to-1 match for all 27 celestial bodies with zero duplicates or orphans', () => {
+test('Atlas Coverage — exact 1-to-1 match for all 32 celestial bodies with zero duplicates or orphans', () => {
   assert.equal(ALL_ATLAS_ENTRIES.length, SOLAR_SYSTEM_BODIES.length);
   assert.equal(ATLAS_BY_BODY_ID.size, SOLAR_SYSTEM_BODIES.length);
 
@@ -136,6 +136,11 @@ test('Atlas Science Benchmarks — verifies NASA/ESA densities, escape velocitie
   const titan = getAtlasEntry('titan')!;
   const arrokoth = getAtlasEntry('arrokoth')!;
   const halley = getAtlasEntry('halley')!;
+  const vesta = getAtlasEntry('vesta')!;
+  const iapetus = getAtlasEntry('iapetus')!;
+  const titania = getAtlasEntry('titania')!;
+  const makemake = getAtlasEntry('makemake')!;
+  const comet67p = getAtlasEntry('comet_67p')!;
 
   // Physical constants from NASA Fact Sheets
   assert.ok(Math.abs(earth.densityKgM3 - 5514) < 5);
@@ -144,6 +149,11 @@ test('Atlas Science Benchmarks — verifies NASA/ESA densities, escape velocitie
   assert.ok(saturn.densityKgM3 < 1000, 'Saturn mean density must be lower than liquid water');
   assert.ok(sun.escapeVelocityKmS > 600);
   assert.ok(arrokoth.densityKgM3 < 700 && halley.densityKgM3 < 800);
+  assert.ok(vesta.densityKgM3 > 3400);
+  assert.ok(comet67p.densityKgM3 < 600);
+  assert.ok(iapetus.densityKgM3 > 1000 && iapetus.densityKgM3 < 1200);
+  assert.ok(titania.densityKgM3 > 1650);
+  assert.ok(makemake.densityKgM3 > 1500);
 
   // Every body has strictly finite positive density & escape velocity
   for (const entry of ALL_ATLAS_ENTRIES) {
@@ -165,6 +175,16 @@ test('Atlas Science Benchmarks — verifies NASA/ESA densities, escape velocitie
   assert.ok(ganymede.missions.some((m) => m.name.includes('JUICE') && m.status === 'active'));
   assert.ok(titan.missions.some((m) => m.name.includes('Dragonfly') && m.status === 'planned'));
   assert.ok(halley.missions.some((m) => m.name.includes('Giotto') && m.status === 'completed'));
+  assert.ok(vesta.missions.some((m) => m.name.includes('Dawn') && m.status === 'completed'));
+  assert.ok(comet67p.missions.some((m) => m.name.includes('Rosetta') && m.status === 'completed'));
+  assert.ok(comet67p.missions.some((m) => m.name.includes('Philae') && m.status === 'completed'));
+  assert.ok(iapetus.missions.some((m) => m.name.includes('Cassini') && m.status === 'completed'));
+  assert.ok(titania.missions.some((m) => m.name.includes('Voyager 2') && m.status === 'completed'));
+  assert.ok(
+    makemake.missions.some(
+      (m) => (m.name.includes('Hubble') || m.name.includes('James Webb')) && m.status === 'active',
+    ),
+  );
 
   // Mission names and agencies must stay language-neutral (no Italian-only words leaking into EN UI)
   const italianLeakRe = /\b(Programma|Armata|Osservatori|Consorzio|priorità|partner|URSS|UE)\b/i;
