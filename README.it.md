@@ -37,7 +37,7 @@
 - **Doppia Scala:** passaggio fluido e animato tra vista **Esplorazione** e **Scala reale** proporzionale ai diametri planetari (con eccentricità reali in Scala reale).
 - **Navigazione 3D di precisione & Overlay adattivi:** zoom multi-corpo (rotella, trackpad, pinch a 2 dita su smartphone, `+`/`-`), **Modalità Cinema** (`H`), scorrimento rapido (`[`/`]`) e livelli opzionali per **Assi polari**, **Apsidi (`q`, `Q`) e nodi (`☊`, `☋`)** con scaling adattivo alla distanza camera, **Griglia eclittica J2000 (`♈ 0°`)** e **Sonde storiche**.
 - **Calcolatore "Se fossi lì":** peso sul corpo celeste, età locale e tempo-luce/durata viaggio reale alla data simulata tra la Terra e il corpo scelto.
-- **Confronto affiancato:** grafico SVG proporzionale ombreggiato e tabella comparativa completa tra due corpi celesti qualsiasi.
+- **Confronto affiancato** con diametri e dati orbitali di due corpi distinti. Selezionando il secondo corpo dal catalogo si inverte la coppia.
 - **Quiz Esploratore 3D:** 15 missioni bilingui da risolvere cliccando direttamente sui corpi nel modello 3D, con salvataggio locale del record.
 - **Bilingue (IT / EN) e Modalità LIM:** cambio lingua istantaneo Italiano/Inglese e tipografia potenziata per schermi d'aula.
 - **PWA 100% Offline-First:** texture HD procedurali su Canvas e shader GLSL custom (zero richieste HTTP esterne o URL remoti), Service Worker Workbox, icone conformi (`192×192`, `512×512`, maskable, `180×180` iOS), prompt di installazione integrato e indicatore offline.
@@ -48,13 +48,16 @@
 
 | Scorciatoia | Azione |
 | :--- | :--- |
-| `Spazio` | Avvia / Metti in pausa la simulazione |
+| `Spazio` | Avvia o mette in pausa la simulazione. Se un pulsante ha il focus, lo attiva |
 | `+` / `-` | Avvicina / Allontana lo zoom |
 | `←` `→` `↑` `↓` | Ruota dolcemente la telecamera intorno al bersaglio |
+| `←` / `→` o `Home` / `Fine` sulla linguetta di una scheda | Passa alla scheda adiacente o vai alla prima o all’ultima |
 | `[` / `]` | Passa al corpo celeste precedente / successivo |
 | `H` | Attiva / Disattiva la Modalità Cinema (nascondi interfaccia) |
 | `R` oppure `0` | Ripristina la vista panoramica del Sistema Solare |
 | `Esc` | Chiudi pannello attivo o esci dalla Modalità Cinema |
+
+L’orologio conta il tempo trascorso con la pagina visibile, compresi gli intervalli tra fotogrammi. Si ferma quando la scheda del browser è nascosta. Al lancio della sonda selezionata la telecamera si avvicina per seguirla. Riavvolgendo prima del lancio, si torna alla panoramica con la scheda della missione ancora aperta.
 
 ---
 
@@ -63,7 +66,7 @@
 - **Interfaccia e Stato:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons
 - **Motore 3D:** Babylon.js 9 (moduli ES tree-shaken, tone mapping filmico ACES, shader GLSL adattivi e `MaterialPluginBase`, stelle e fasce asteroidali via GPU `ThinInstance`, texture procedurali HD)
 - **Build e PWA:** Vite 8, `vite-plugin-pwa` v2 (Workbox)
-- **Test automatici:** Runner nativo Node.js (`node:test` con `tsx`) — 71 test automatici su 8 suite dedicati a effemeridi J2000, fisica degli shader, traiettorie sonde storiche, meccanica orbitale, doppia scala, dati Atlante, matematica camera/zoom, motore quiz e integrità PWA/repository
+- **Test automatici** con `node:test` e `tsx` per simulazione, componenti della scena Babylon.js, dati e integrità del repository. La suite facoltativa Playwright verifica la build di produzione.
 
 ```text
 ├── .github/                  # Workflow CI, deploy Cloudflare Workers, Dependabot e template Issue/PR
@@ -73,7 +76,8 @@
 │   ├── data/                 # Catalogo verificato dei 32 corpi, effemeridi J2000 (17), 4 sonde storiche, Atlante (32/32), Quiz (15) e i18n IT/EN
 │   ├── engine/               # Controller scena Babylon.js, dinamica, overlay 3D, shader GLSL, overlay sonde e texture procedurali
 │   ├── types/                # Modelli di dominio TypeScript rigorosi (`strict: true`)
-│   └── utils/                # Matematica effemeridi, astronomia, shader, sonde, camera, Atlante, Quiz e 71 test automatici
+│   └── utils/                # Calcoli della simulazione, orologio e test automatici
+├── tests/browser.test.cjs    # Test facoltativi di regressione in Chromium
 ├── index.html                # Entry point HTML con metadati SEO, OpenGraph e PWA
 ├── vite.config.ts            # Configurazione Vite + Tailwind + VitePWA
 └── wrangler.jsonc            # Configurazione Cloudflare Workers Static Assets (SPA)
@@ -107,12 +111,25 @@ npm run dev
 | :--- | :--- |
 | `npm run dev` | Avvia il server di sviluppo Vite sulla porta `3000` |
 | `npm run lint` | Esegue il controllo rigoroso dei tipi TypeScript (`tsc --noEmit`) |
-| `npm test` | Esegue tutta la suite di test automatici |
+| `npm test` | Esegue i test unitari e di integrità del repository |
 | `npm run build` | Genera la build di produzione + Service Worker PWA in `dist/` |
 | `npm run preview` | Mostra l'anteprima locale della build di produzione su porta `4173` |
 | `npm run check` | Verifica completa pre-push (`lint` + `test` + `build`) |
 | `npm run deploy:cf` | Compila e pubblica direttamente su Cloudflare Workers tramite Wrangler |
 | `npm run clean` | Rimuove le cartelle generate `dist/` e `dev-dist/` |
+
+### Test facoltativi nel browser
+
+Esegui prima `npm run check` per aggiornare `dist/`. I test avviano un’anteprima locale e verificano l’avvio offline, l’orologio, i gesti touch, la tastiera e la disposizione dei controlli in entrambe le lingue. Su Linux o macOS puoi installare Playwright in una cartella separata ed eseguire le prove con questi comandi.
+
+```bash
+pw_dir="$(mktemp -d)"
+npm install --prefix "$pw_dir" playwright
+"$pw_dir/node_modules/.bin/playwright" install chromium
+NODE_PATH="$pw_dir/node_modules" node --test tests/browser.test.cjs
+```
+
+Se hai già Chromium, salta il download del browser e imposta `CHROMIUM_PATH` con il percorso dell’eseguibile per il comando di test.
 
 ---
 
@@ -138,7 +155,7 @@ Helios 3D è preconfigurata per **Cloudflare Workers Static Assets** tramite [`w
 ## Privacy e Sicurezza
 
 - **100% Client-Side e Privacy-First:** nessuna telemetria nascosta, nessun tracciamento utenti e nessuna chiave API esterna richiesta.
-- **Persistenza solo locale:** la preferenza lingua e il punteggio migliore del quiz vengono salvati esclusivamente nel `localStorage` del browser.
+- **Preferenze locali** per lingua, modalità LIM, livelli visivi e record del quiz, salvate nel `localStorage` del browser.
 - Consulta [SECURITY.md](./SECURITY.md) per la politica di segnalazione delle vulnerabilità.
 
 ---

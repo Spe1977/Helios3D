@@ -1,6 +1,7 @@
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {Scene} from '@babylonjs/core/scene';
 import {ArcRotateCamera} from '@babylonjs/core/Cameras/arcRotateCamera';
+import type {ArcRotateCameraPointersInput} from '@babylonjs/core/Cameras/Inputs/arcRotateCameraPointersInput';
 import {Axis} from '@babylonjs/core/Maths/math.axis';
 import {Vector3, Matrix} from '@babylonjs/core/Maths/math.vector';
 import {Color3, Color4} from '@babylonjs/core/Maths/math.color';
@@ -24,13 +25,13 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 
 import {SOLAR_SYSTEM_BODIES, BODY_BY_ID} from '../data/solarSystemData';
 import type {
-  CelestialBody,
   ProjectedLabel,
   ProjectedSpacecraftLabel,
   ScaleMode,
   SpacecraftId,
   VisualOverlaySettings,
 } from '../types/astronomy';
+import {SimulationClock} from '../utils/simulationClock';
 import {getVisualRadius} from '../utils/astronomyMath';
 import {
   SIMULATION_EPOCH_JD,
@@ -119,6 +120,17 @@ export interface SceneSimulationConfig {
   selectedSpacecraftId: SpacecraftId | null;
 }
 
+export function configureCameraInputs(camera: ArcRotateCamera): void {
+  // The viewport owns wheel, trackpad, pinch and keyboard zoom. Babylon still pans and rotates.
+  camera.inputs.removeByType('ArcRotateCameraMouseWheelInput');
+  camera.inputs.removeByType('ArcRotateCameraKeyboardMoveInput');
+  const pointers = camera.inputs.attached.pointers as ArcRotateCameraPointersInput | undefined;
+  if (pointers) {
+    pointers.multiTouchPanAndZoom = false;
+    pointers.pinchZoom = false;
+  }
+}
+
 function detectSoftwareWebGL(canvas: HTMLCanvasElement): boolean {
   try {
     const gl =
@@ -168,7 +180,6 @@ export class SolarSystemSceneController {
   private elapsedDays = 0;
   private moonElapsedDays = 0;
   private lastOrbitLineJd = SIMULATION_EPOCH_JD;
-  private lastSpacecraftTrajJd = SIMULATION_EPOCH_JD;
   private disposed = false;
 
   // Camera smooth fly-to & multi-body zoom target state
@@ -187,6 +198,8 @@ export class SolarSystemSceneController {
   private lastWheelClientY = -9999;
   private lastWheelMs = 0;
   private lastMultiTouchEndMs = 0;
+  private multiTouchActive = false;
+  private manuallyPanned = false;
   private lastHoverCheckMs = 0;
   private lastTapMs = 0;
   private lastTapBodyId: string | null = null;
@@ -224,6 +237,14 @@ export class SolarSystemSceneController {
   private lastDateNotifyMs = 0;
   private lastLabelsNotifyMs = 0;
   private lastSoftwareRenderMs = 0;
+  private readonly clock: SimulationClock;
+  private readonly flushClock = (): void => {
+    const seconds = this.clock.tick(performance.now(), document.hidden);
+    if (seconds > 0 && this.config.isPlaying) {
+      this.updateSimulationStep(seconds);
+      this.callbacks.onDateUpdate(this.elapsedDays);
+    }
+  };
   private coronaBreathPhase = 0;
   private solarPlasmaTime = 0;
   private lastProjectedLabels: readonly ProjectedLabel[] = [];
@@ -296,16 +317,7 @@ export class SolarSystemSceneController {
       this.scene,
     );
     this.camera.attachControl(canvas, true);
-    // Use our unified Retina-safe wheel & 2-finger pinch handlers so zooming targets ANY body cleanly
-    this.camera.inputs.removeByType('ArcRotateCameraMouseWheelInput');
-    const pointersInput = this.camera.inputs.attached.pointers as
-      | {multiTouchPanAndZoom?: boolean; pinchDeltaPercentage?: number; pinchPrecision?: number}
-      | undefined;
-    if (pointersInput) {
-      pointersInput.multiTouchPanAndZoom = false;
-      pointersInput.pinchDeltaPercentage = 0;
-      pointersInput.pinchPrecision = 0;
-    }
+    configureCameraInputs(this.camera);
     this.camera.minZ = computeAdaptiveNearClip(this.camera.radius);
     this.camera.maxZ = 4500;
     this.camera.lowerRadiusLimit = 0.9;
@@ -349,12 +361,16 @@ export class SolarSystemSceneController {
 
     // Position all bodies at epoch and draw frame 1 immediately so the canvas is never blank
     this.updateSimulationStep(0);
+    if (initialConfig.selectedBodyId) this.focusBody(initialConfig.selectedBodyId);
+    if (initialConfig.selectedSpacecraftId) this.focusSpacecraft(initialConfig.selectedSpacecraftId);
     this.scene.render();
     this.projectLabelsNow();
     this.callbacks.onDateUpdate(this.elapsedDays);
 
+    this.clock = new SimulationClock(performance.now(), document.hidden);
+    document.addEventListener('visibilitychange', this.flushClock);
     this.engine.runRenderLoop(() => {
-      if (this.disposed) return;
+      if (this.disposed || document.hidden) return;
 
       const now = performance.now();
       // Pace software WebGL gently (~18 FPS) so CPU rendering never blocks DOM interactions
@@ -363,9 +379,9 @@ export class SolarSystemSceneController {
       }
       this.lastSoftwareRenderMs = now;
 
-      const dtSec = Math.min(0.05, this.engine.getDeltaTime() / 1000);
+      const dtSec = this.clock.tick(now);
       this.updateSimulationStep(dtSec);
-      this.updateCameraTracking(dtSec);
+      this.updateCameraTracking(Math.min(0.05, dtSec));
       this.scene.render();
 
       if (now - this.lastDateNotifyMs >= 140) {
@@ -535,7 +551,7 @@ export class SolarSystemSceneController {
             this.scene,
           );
           largerLobe.scaling.set(1.05, 0.62, 0.96);
-          largerLobe.position.set(-0.46, 0, 0);
+          largerLobe.position.set(0, 0, 0);
 
           const smallerLobe = CreateSphere(
             `mesh_${body.id}_lobe2`,
@@ -1010,8 +1026,7 @@ export class SolarSystemSceneController {
     );
     this.refreshEclipticGridOverlay();
     this.refreshApsidesNodesOverlay(orbitJd);
-    this.lastSpacecraftTrajJd = orbitJd;
-    this.spacecraftOverlay?.rebuildTrajectories(orbitJd, this.config.scaleMode);
+    this.spacecraftOverlay?.updateForEpoch(orbitJd, this.config.scaleMode, this.camera.position);
   }
 
   /**
@@ -1218,6 +1233,7 @@ export class SolarSystemSceneController {
     });
 
     if (resolution.targetChanged) {
+      this.manuallyPanned = false;
       this.zoomTargetBodyId = resolution.nextZoomTargetId;
       this.applyCameraLimitsForBody(resolution.activeTargetBodyId);
 
@@ -1323,6 +1339,7 @@ export class SolarSystemSceneController {
     });
 
     if (resolution.targetChanged) {
+      this.manuallyPanned = false;
       this.zoomTargetBodyId = resolution.nextZoomTargetId;
       this.applyCameraLimitsForBody(resolution.activeTargetBodyId);
       if (resolution.activeTargetBodyId) {
@@ -1368,28 +1385,25 @@ export class SolarSystemSceneController {
     let downClientY = 0;
     let isPointerDown = false;
     let isRightOrPanDrag = false;
+    let dragged = false;
 
     this.scene.onPointerObservable.add((pointerInfo) => {
       const evt = pointerInfo.event as PointerEvent | undefined;
       if (pointerInfo.type === PointerEventTypes.POINTERDOWN) {
         downClientX = evt?.clientX ?? 0;
         downClientY = evt?.clientY ?? 0;
+        dragged = isPointerDown;
         isPointerDown = true;
-        isRightOrPanDrag = Boolean(evt && (evt.button === 2 || evt.ctrlKey || evt.shiftKey));
-        if (isRightOrPanDrag) {
-          // User explicitly started panning: release automated target lock so panning stays where moved
-          this.isFlyingTarget = false;
-          if (!this.config.selectedBodyId) {
-            this.zoomTargetBodyId = null;
-          }
-        }
+        isRightOrPanDrag = Boolean(evt && (evt.button !== 0 || evt.ctrlKey));
       } else if (pointerInfo.type === PointerEventTypes.POINTERMOVE) {
         if (isPointerDown && evt) {
           const moved = Math.hypot(evt.clientX - downClientX, evt.clientY - downClientY);
+          if (moved > (evt.pointerType === 'touch' ? 14 : 9)) dragged = true;
           if (moved > 5) {
             this.isFlyingAlpha = false;
             this.isFlyingBeta = false;
             if (isRightOrPanDrag) {
+              this.manuallyPanned = true;
               this.isFlyingTarget = false;
               this.currentTarget.copyFrom(this.camera.target);
               this.desiredTarget.copyFrom(this.camera.target);
@@ -1410,10 +1424,10 @@ export class SolarSystemSceneController {
           }
         }
       } else if (pointerInfo.type === PointerEventTypes.POINTERUP) {
-        const wasPan = isRightOrPanDrag;
+        const ignorePick = !isPointerDown || isRightOrPanDrag || dragged || this.multiTouchActive;
         isPointerDown = false;
         isRightOrPanDrag = false;
-        if (wasPan || !evt) return;
+        if (ignorePick || !evt || evt.type === 'pointercancel') return;
 
         const now = performance.now();
         if (isMultiTouchTapSuppressed(now, this.lastMultiTouchEndMs)) {
@@ -1458,7 +1472,7 @@ export class SolarSystemSceneController {
     });
   }
 
-  private updateSimulationStep(dtSec: number): void {
+  private updateSimulationStep(dtSec: number, jump = false): void {
     const next = stepBodiesSimulation({
       entries: this.entries,
       isPlaying: this.config.isPlaying,
@@ -1479,6 +1493,26 @@ export class SolarSystemSceneController {
     this.moonElapsedDays = next.moonElapsedDays;
     this.coronaBreathPhase = next.coronaBreathPhase;
     this.solarPlasmaTime = next.solarPlasmaTime;
+    const targetJd = elapsedDaysToJulianDate(this.elapsedDays);
+
+    const refreshOrbits = Math.abs(targetJd - this.lastOrbitLineJd) > 365;
+    if (refreshOrbits) {
+      this.lastOrbitLineJd = targetJd;
+      rebuildOrbitLines(
+        this.scene,
+        this.entries,
+        this.config.scaleMode,
+        this.config.selectedBodyId,
+        this.hoveredBodyId,
+        targetJd,
+      );
+      this.applyOverlays(this.config.overlays);
+    }
+
+    if ((jump || refreshOrbits) && this.config.overlays.showApsidesNodes && this.config.selectedBodyId) {
+      this.refreshApsidesNodesOverlay(targetJd);
+    }
+
     this.sunShaderHandle?.setTime(this.solarPlasmaTime);
 
     const saturnEntry = this.entries.get('saturn');
@@ -1519,11 +1553,13 @@ export class SolarSystemSceneController {
       }
     }
 
-    this.spacecraftOverlay?.updateForEpoch(
-      elapsedDaysToJulianDate(this.elapsedDays),
+    const launchTransition = this.spacecraftOverlay?.updateForEpoch(
+      targetJd,
       this.config.scaleMode,
       this.camera.position,
+      jump,
     );
+    if (launchTransition) this.focusSpacecraft(launchTransition);
   }
 
   private syncAdaptiveSensitivities(): void {
@@ -1534,16 +1570,25 @@ export class SolarSystemSceneController {
     this.camera.minZ = computeAdaptiveNearClip(this.camera.radius);
   }
 
+  // Move with the subject, damping only the remaining camera offset.
+  private followTarget(position: Vector3): void {
+    this.currentTarget.subtractInPlace(this.desiredTarget).addInPlace(position);
+    this.desiredTarget.copyFrom(position);
+  }
+
   private updateCameraTracking(dtSec: number): void {
     const activeTargetId = this.zoomTargetBodyId ?? this.config.selectedBodyId;
     const dampFly = 1 - Math.exp(-6.8 * dtSec);
     const dampZoom = 1 - Math.exp(-10.5 * dtSec);
 
-    if (activeTargetId) {
+    if (this.manuallyPanned) {
+      this.currentTarget.copyFrom(this.camera.target);
+      this.desiredTarget.copyFrom(this.camera.target);
+    } else if (activeTargetId) {
       const entry = this.entries.get(activeTargetId);
       if (entry) {
         entry.orbitRoot.computeWorldMatrix(true);
-        this.desiredTarget.copyFrom(entry.orbitRoot.getAbsolutePosition());
+        this.followTarget(entry.orbitRoot.getAbsolutePosition());
       }
       Vector3.LerpToRef(this.currentTarget, this.desiredTarget, dampFly, this.currentTarget);
       this.camera.setTarget(this.currentTarget);
@@ -1555,7 +1600,7 @@ export class SolarSystemSceneController {
         this.scratchSpacecraftWorld,
       )
     ) {
-      this.desiredTarget.copyFrom(this.scratchSpacecraftWorld);
+      this.followTarget(this.scratchSpacecraftWorld);
       Vector3.LerpToRef(this.currentTarget, this.desiredTarget, dampFly, this.currentTarget);
       this.camera.setTarget(this.currentTarget);
     } else if (this.isFlyingTarget) {
@@ -1689,9 +1734,9 @@ export class SolarSystemSceneController {
       });
     }
 
-    // Tighter label packing when inspecting a planet so child moons stay cleanly tappable
-    const minDx = activeParentId && this.camera.radius < 40 ? 48 : 64;
-    const minDy = activeParentId && this.camera.radius < 40 ? 18 : 22;
+    // Leave room for the label touch targets.
+    const minDx = 76;
+    const minDy = 26;
     const placed = deOverlapProjectedLabels(candidates, minDx, minDy);
 
     // Skip React state updates when label positions have not changed (zero idle re-renders)
@@ -1774,7 +1819,21 @@ export class SolarSystemSceneController {
     const prevOverlays = this.config.overlays;
     const showSpacecraftChanged =
       next.overlays.showSpacecraft !== prevOverlays.showSpacecraft;
+    // Settle the old rate up to the exact pause, reversal or speed change.
+    if (next.isPlaying !== this.config.isPlaying ||
+        next.timeDirection !== this.config.timeDirection ||
+        next.timeScaleDaysPerSec !== this.config.timeScaleDaysPerSec) {
+      this.flushClock();
+    }
     this.config = next;
+
+    // Populate markers before framing a probe if selection also enabled the overlay.
+    if (showSpacecraftChanged) {
+      const jd = elapsedDaysToJulianDate(this.elapsedDays);
+      this.spacecraftOverlay?.setVisible(next.overlays.showSpacecraft, jd, next.scaleMode);
+      this.spacecraftOverlay?.updateForEpoch(jd, next.scaleMode, this.camera.position);
+      this.projectLabelsNow();
+    }
 
     if (scaleChanged) {
       for (const entry of this.entries.values()) {
@@ -1805,14 +1864,6 @@ export class SolarSystemSceneController {
       }
     }
 
-    if (showSpacecraftChanged) {
-      const jd = elapsedDaysToJulianDate(this.elapsedDays);
-      this.lastSpacecraftTrajJd = jd;
-      this.spacecraftOverlay?.setVisible(next.overlays.showSpacecraft, jd, next.scaleMode);
-      this.spacecraftOverlay?.updateForEpoch(jd, next.scaleMode, this.camera.position);
-      this.projectLabelsNow();
-    }
-
     if (
       !scaleChanged &&
       (selectedChanged || next.overlays.showApsidesNodes !== prevOverlays.showApsidesNodes)
@@ -1834,8 +1885,10 @@ export class SolarSystemSceneController {
     this.callbacks.onHoverBody?.(bodyId);
   }
 
-  public notifyMultiTouchEnd(): void {
-    this.lastMultiTouchEndMs = performance.now();
+  public setMultiTouchActive(active: boolean): void {
+    this.multiTouchActive = active;
+    this.lastTapMs = 0;
+    if (!active) this.lastMultiTouchEndMs = performance.now();
   }
 
   public nudgeOrbit(deltaAlpha: number, deltaBeta: number): void {
@@ -1966,11 +2019,13 @@ export class SolarSystemSceneController {
     if (!entry) return;
     // Ensure inspected body immediately shows crisp procedural surface detail
     this.hydrateBodyTextures(bodyId);
+    this.manuallyPanned = false;
     this.zoomTargetBodyId = bodyId;
     this.applyCameraLimitsForBody(bodyId);
 
     entry.orbitRoot.computeWorldMatrix(true);
     const worldPos = entry.orbitRoot.getAbsolutePosition();
+    this.desiredTarget.copyFrom(worldPos);
     const frame = computeFocusFrame(entry.body, worldPos, this.config.scaleMode);
 
     this.desiredRadius = frame.desiredRadius;
@@ -1986,16 +2041,17 @@ export class SolarSystemSceneController {
   }
 
   public focusSpacecraft(spacecraftId: SpacecraftId): void {
+    this.manuallyPanned = false;
     this.zoomTargetBodyId = null;
     if (!this.spacecraftOverlay || !this.config.overlays.showSpacecraft) return;
-    const jd = elapsedDaysToJulianDate(this.elapsedDays);
-    this.spacecraftOverlay.updateForEpoch(jd, this.config.scaleMode, this.camera.position);
     if (
       !this.spacecraftOverlay.getProbeWorldPositionInto(
         spacecraftId,
         this.scratchSpacecraftWorld,
       )
     ) {
+      // Keep the pre-launch inspector open but release the now invisible camera target.
+      this.resetCameraView();
       return;
     }
 
@@ -2022,6 +2078,7 @@ export class SolarSystemSceneController {
   }
 
   public resetCameraView(): void {
+    this.manuallyPanned = false;
     this.zoomTargetBodyId = null;
     this.lastWheelMs = 0;
     this.applyCameraLimitsForBody(null);
@@ -2037,36 +2094,9 @@ export class SolarSystemSceneController {
 
   public setElapsedDays(targetElapsedDays: number): void {
     if (this.disposed || !Number.isFinite(targetElapsedDays)) return;
+    this.clock.tick(performance.now(), document.hidden);
     this.elapsedDays = targetElapsedDays;
-    const targetJd = elapsedDaysToJulianDate(targetElapsedDays);
-
-    // Refresh osculating orbit curves when jumping across multi-year spans
-    if (Math.abs(targetJd - this.lastOrbitLineJd) > 365) {
-      this.lastOrbitLineJd = targetJd;
-      rebuildOrbitLines(
-        this.scene,
-        this.entries,
-        this.config.scaleMode,
-        this.config.selectedBodyId,
-        this.hoveredBodyId,
-        targetJd,
-      );
-      this.applyOverlays(this.config.overlays);
-    }
-
-    if (this.config.overlays.showApsidesNodes && this.config.selectedBodyId) {
-      this.refreshApsidesNodesOverlay(targetJd);
-    }
-
-    if (
-      this.config.overlays.showSpacecraft &&
-      Math.abs(targetJd - this.lastSpacecraftTrajJd) > 30
-    ) {
-      this.lastSpacecraftTrajJd = targetJd;
-      this.spacecraftOverlay?.rebuildTrajectories(targetJd, this.config.scaleMode);
-    }
-
-    this.updateSimulationStep(0);
+    this.updateSimulationStep(0, true);
     if (
       this.config.selectedSpacecraftId &&
       this.config.overlays.showSpacecraft &&
@@ -2142,6 +2172,7 @@ export class SolarSystemSceneController {
     }
     this.pendingTextureQueue = [];
     this.resizeObserver?.disconnect();
+    document.removeEventListener('visibilitychange', this.flushClock);
     window.removeEventListener('resize', this.handleResize);
     this.canvas.removeEventListener('webglcontextlost', this.handleContextLost);
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);

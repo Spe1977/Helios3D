@@ -37,7 +37,7 @@
 - **Dual Scale System:** Instant animated transition between **Exploration** view and **True Scale** proportional planetary diameters (plus real eccentricities in True Scale).
 - **Precision 3D Navigation & Adaptive Overlays:** Smooth multi-body zoom (wheel, trackpad pinch, 2-finger touch pinch, `+`/`-`), Cinema/Zen Mode (`H`), prev/next body stepping (`[`/`]`), plus toggleable 3D **Axial Poles**, **Apsides (`q`, `Q`) & Orbital Nodes (`☊`, `☋`)** with distance-adaptive badge scaling, **J2000 Ecliptic Grid (`♈ 0°`)**, and **Historic Probes**.
 - **"If I Were There" Calculator:** Planetary weight, local age, and real instantaneous Earth–body light time and spacecraft / airliner journey durations.
-- **Side-by-Side Comparison:** Shaded proportional SVG diameter comparison and full physical/orbital metric table between any two bodies.
+- **Side-by-side comparison** shows the diameters and orbital data of two distinct bodies. Selecting the second body in the catalog swaps the pair.
 - **3D Explorer Quiz:** 15 bilingual missions answered directly on the 3D Solar System, with local high-score persistence.
 - **Bilingual (IT / EN) & Classroom (LIM) Mode:** Instant Italian/English language switch and enlarged high-legibility classroom typography.
 - **100% Offline-First PWA:** Procedural HD Canvas textures and custom GLSL shaders (zero external HTTP requests or texture URLs), Workbox precaching, compliant icons (`192×192`, `512×512`, maskable, `180×180` Apple touch icon), in-app install prompt, and offline status badge.
@@ -48,13 +48,16 @@
 
 | Shortcut | Action |
 | :--- | :--- |
-| `Space` | Play / Pause orbital simulation |
+| `Space` | Play or pause the simulation. A focused button keeps its usual action |
 | `+` / `-` | Zoom in / Zoom out smoothly |
 | `←` `→` `↑` `↓` | Orbit camera gently around active target |
+| `←` / `→` or `Home` / `End` on an inspector tab | Select the adjacent tab or jump to the first or last tab |
 | `[` / `]` | Step to previous / next celestial body |
 | `H` | Toggle Cinema / Zen Mode (hide/show HUD) |
 | `R` or `0` | Reset to Solar System overview |
 | `Esc` | Close active panel or exit Cinema Mode |
+
+The clock counts elapsed time while the page is visible, including time between rendered frames. It pauses while the tab is hidden. When a selected probe launches, the camera moves in to follow it. Rewinding before launch restores the overview and keeps the mission panel open.
 
 ---
 
@@ -63,7 +66,7 @@
 - **UI & State:** React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons
 - **3D Engine:** Babylon.js 9 (tree-shaken ES modules, Filmic ACES tone mapping, adaptive GLSL shaders & `MaterialPluginBase` extensions, GPU `ThinInstance` starfield & asteroid belts, procedural Canvas textures)
 - **Build & PWA:** Vite 8, `vite-plugin-pwa` v2 (Workbox)
-- **Testing:** Native Node.js test runner (`node:test` via `tsx`) — 71 unit & integrity tests across 8 test suites covering J2000 ephemerides, orbital mechanics, GLSL shader physics, historic spacecraft trajectories, dual scale, atlas data benchmarks, camera/zoom math, quiz engine, and PWA/repo integrity
+- **Automated tests** use `node:test` with `tsx` for the simulation, Babylon.js scene components, data and repository checks. The optional Playwright suite runs against the production build.
 
 ```text
 ├── .github/                  # CI, Cloudflare Workers deploy workflow, Dependabot, Issue & PR templates
@@ -73,7 +76,8 @@
 │   ├── data/                 # Verified 32-body dataset, J2000 ephemerides (17), 4 historic probes, Atlas (32/32), Quiz (15) & IT/EN i18n
 │   ├── engine/               # Babylon.js scene controller, dynamics, 3D overlays, GLSL shaders, spacecraft overlay & procedural textures
 │   ├── types/                # Strict TypeScript domain models (`strict: true`)
-│   └── utils/                # Pure ephemeris, astronomy, shader, spacecraft, camera, atlas, quiz math + 71 automated unit tests
+│   └── utils/                # Simulation math, clock and automated tests
+├── tests/browser.test.cjs    # Optional Chromium regressions
 ├── index.html                # SEO, OpenGraph & PWA entry point
 ├── vite.config.ts            # Vite + Tailwind + VitePWA config
 └── wrangler.jsonc            # Cloudflare Workers Static Assets (SPA) config
@@ -114,6 +118,19 @@ npm run dev
 | `npm run deploy:cf` | Build and deploy directly to Cloudflare Workers via Wrangler |
 | `npm run clean` | Remove generated `dist/` and `dev-dist/` directories |
 
+### Optional browser tests
+
+Run `npm run check` first to refresh `dist/`. The browser tests start a local preview, check offline startup, exercise the clock, touch gestures and keyboard controls, and check layouts in both languages. To run them with Playwright installed separately on Linux or macOS, use the following commands.
+
+```bash
+pw_dir="$(mktemp -d)"
+npm install --prefix "$pw_dir" playwright
+"$pw_dir/node_modules/.bin/playwright" install chromium
+NODE_PATH="$pw_dir/node_modules" node --test tests/browser.test.cjs
+```
+
+To use an existing Chromium installation, skip the browser download and set `CHROMIUM_PATH` to the executable path for the test command.
+
 ---
 
 ## Deploying to Cloudflare Workers
@@ -138,7 +155,7 @@ Helios 3D is pre-configured for **Cloudflare Workers Static Assets** via [`wrang
 ## Privacy & Security
 
 - **100% Client-Side & Privacy-First:** Zero analytics, zero hidden telemetry, zero user tracking, and zero external API keys required.
-- **Local Persistence Only:** Language preference and local quiz high score are stored strictly in browser `localStorage`.
+- **Local preferences** include language, classroom mode, visual overlays and the quiz high score. The app saves them in the browser's `localStorage`.
 - See [SECURITY.md](./SECURITY.md) for vulnerability reporting guidelines.
 
 ---

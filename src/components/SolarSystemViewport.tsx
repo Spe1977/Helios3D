@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {isMultiTouchTapSuppressed} from '../utils/cameraMath';
 import {BODY_BY_ID} from '../data/solarSystemData';
 import {SPACECRAFT_BY_ID} from '../data/spacecraftData';
 import type {Dictionary} from '../data/i18n';
@@ -241,14 +242,24 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
     let lastPinchDist: number | null = null;
     let isNewPinch = true;
     let wasMultiTouch = false;
+    let lastMultiTouchEndMs = 0;
+    const preventPinchClick = (event: MouseEvent) => {
+      if (event.detail > 0 && (wasMultiTouch || isMultiTouchTapSuppressed(performance.now(), lastMultiTouchEndMs))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
 
     const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length >= 2) {
+        wasMultiTouch = true;
+        controllerRef.current?.setMultiTouchActive(true);
+      }
       if (e.touches.length === 2) {
         const t0 = e.touches[0];
         const t1 = e.touches[1];
         lastPinchDist = Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
         isNewPinch = true;
-        wasMultiTouch = true;
       } else {
         lastPinchDist = null;
       }
@@ -277,23 +288,25 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
           isNewPinch,
         );
         isNewPinch = false;
+        lastPinchDist = dist;
+      } else if (lastPinchDist === null || lastPinchDist <= 8 || dist <= 8) {
+        lastPinchDist = dist;
       }
-      lastPinchDist = dist;
     };
 
     const onTouchEnd = (e: TouchEvent) => {
       if (e.touches.length < 2) {
-        if (wasMultiTouch) {
-          controllerRef.current?.notifyMultiTouchEnd();
-          if (e.touches.length === 0) {
-            wasMultiTouch = false;
-          }
+        if (wasMultiTouch && e.touches.length === 0) {
+          controllerRef.current?.setMultiTouchActive(false);
+          lastMultiTouchEndMs = performance.now();
+          wasMultiTouch = false;
         }
         lastPinchDist = null;
         isNewPinch = true;
       }
     };
 
+    container.addEventListener('click', preventPinchClick, true);
     container.addEventListener('wheel', onWheel, {passive: false});
     container.addEventListener('touchstart', onTouchStart, {passive: true});
     container.addEventListener('touchmove', onTouchMove, {passive: false});
@@ -301,6 +314,7 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
     container.addEventListener('touchcancel', onTouchEnd, {passive: true});
 
     return () => {
+      container.removeEventListener('click', preventPinchClick, true);
       container.removeEventListener('wheel', onWheel);
       container.removeEventListener('touchstart', onTouchStart);
       container.removeEventListener('touchmove', onTouchMove);
@@ -312,7 +326,7 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
   return (
     <div
       ref={viewportRef}
-      className="relative h-full w-full overflow-hidden bg-[#050811]"
+      className="relative h-full w-full touch-none overflow-hidden bg-[#050811]"
       data-testid="solar-system-viewport"
       data-ready={isReady ? 'true' : 'false'}
       data-hovered-body={hoveredBodyId ?? ''}
@@ -352,7 +366,7 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
                 style={{
                   transform: `translate3d(${label.x}px, ${label.y}px, 0) translate(-50%, -100%)`,
                 }}
-                className={`pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-sans transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                className={`pointer-events-auto absolute left-0 top-0 inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-sans transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
                   isSelected
                     ? 'bg-[#091426]/95 text-sky-200 ring-1 ring-sky-400/75 font-semibold shadow-lg'
                     : isHovered
@@ -397,7 +411,7 @@ export const SolarSystemViewport: React.FC<SolarSystemViewportProps> = ({
                   style={{
                     transform: `translate3d(${label.x}px, ${label.y}px, 0) translate(-50%, -100%)`,
                   }}
-                  className={`pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-sans transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
+                  className={`pointer-events-auto absolute left-0 top-0 inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-0.5 font-sans transition-colors duration-150 will-change-transform focus-visible:outline-2 focus-visible:outline-sky-400 ${
                     isSelected
                       ? 'bg-[#091426]/95 text-sky-100 ring-1 ring-sky-400/80 font-semibold shadow-lg'
                       : 'bg-[#070E1C]/88 text-slate-200 border border-slate-600/60 hover:border-sky-400/70 hover:text-white'

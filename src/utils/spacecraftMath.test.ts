@@ -4,8 +4,14 @@ import {SOLAR_SYSTEM_BODIES, BODY_BY_ID} from '../data/solarSystemData';
 import {EPHEMERIS_J2000} from '../data/ephemerisJ2000';
 import {QUIZ_QUESTIONS} from '../data/quizData';
 import {HISTORIC_SPACECRAFT, SPACECRAFT_BY_ID} from '../data/spacecraftData';
-import {computeHeliocentricState, dateToElapsedDays, dateToJulianDate} from './ephemerisMath';
 import {
+  computeHeliocentricState,
+  dateToElapsedDays,
+  dateToJulianDate,
+  julianDateToElapsedDays,
+} from './ephemerisMath';
+import {
+  computeSpacecraftPositionSceneInto,
   computeSpacecraftState,
   computeSpacecraftTelemetry,
   mapAuRadiusToScene,
@@ -18,6 +24,26 @@ function distAU(
   b: {readonly x: number; readonly y: number; readonly z: number},
 ): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+for (const {id, launchJd, milestones} of HISTORIC_SPACECRAFT) {
+  test(`${id} marker and telemetry describe the same UTC instant in both scales`, () => {
+    const marker = {x: 0, y: 0, z: 0};
+    for (const mode of ['exploration', 'proportional'] as const) {
+      assert.equal(computeSpacecraftPositionSceneInto(id, launchJd - 0.01, mode, marker), false);
+      for (const jd of [launchJd, ...milestones.slice(1).map((m) => m.jd), launchJd + 0.25]) {
+        const state = computeSpacecraftState(id, jd);
+        assert.ok(state.positionAU);
+        const telemetry = computeSpacecraftTelemetry(id, julianDateToElapsedDays(jd));
+        assert.equal(telemetry.julianDate, jd);
+        assert.equal(telemetry.distanceFromSunAU, state.distanceFromSunAU);
+        assert.equal(telemetry.speedKmS, state.speedKmS);
+        const expected = mapHeliocentricAuToScene(state.positionAU, mode, {x: 0, y: 0, z: 0});
+        assert.equal(computeSpacecraftPositionSceneInto(id, jd, mode, marker), true);
+        assert.ok(distAU(marker, expected) < 1e-9, `${mode} marker offset at JD ${jd}`);
+      }
+    }
+  });
 }
 
 test('Historic Spacecraft Catalog — defines 4 offline probes without altering natural body invariants', () => {

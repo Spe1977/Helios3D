@@ -132,7 +132,7 @@ function evaluateBodyEclipticAuInto(bodyId: string, jd: number, out: Vec3): bool
   return true;
 }
 
-function selectParkerPhase(
+export function selectParkerPhase(
   phases: readonly ParkerOrbitalPhase[],
   jd: number,
 ): ParkerOrbitalPhase {
@@ -149,7 +149,7 @@ function evaluateParkerPositionInto(
   phase: ParkerOrbitalPhase,
   jd: number,
   out: Vec3,
-): {distanceAU: number; speedKmS: number} {
+): number {
   const nRadPerDay = GAUSS_K_RAD_PER_DAY / Math.pow(phase.a, 1.5);
   const rawM = nRadPerDay * (jd - phase.epochJd);
   const meanAnomaly = ((rawM % TWO_PI) + TWO_PI) % TWO_PI;
@@ -169,9 +169,7 @@ function evaluateParkerPositionInto(
     out,
   );
 
-  const distanceAU = Math.max(1e-6, phase.a * (1 - phase.e * cosE));
-  const speedKmS = computeVisVivaSpeedKmS(distanceAU, phase.a);
-  return {distanceAU, speedKmS};
+  return Math.max(1e-6, phase.a * (1 - phase.e * cosE));
 }
 
 function evaluateOutwardPositionInto(
@@ -278,7 +276,8 @@ function evaluateSpacecraftAuInto(
 
   if (spec.kind === 'kepler_phases') {
     const phase = selectParkerPhase(spec.phases, jd);
-    const {distanceAU, speedKmS} = evaluateParkerPositionInto(phase, jd, outAU);
+    const distanceAU = evaluateParkerPositionInto(phase, jd, outAU);
+    const speedKmS = computeVisVivaSpeedKmS(distanceAU, phase.a);
     return {isLaunched: true, status, distanceAU, speedKmS};
   }
 
@@ -361,9 +360,15 @@ export function computeSpacecraftPositionSceneInto(
   scaleMode: ScaleMode,
   outScene: Vec3,
 ): boolean {
-  const evalResult = evaluateSpacecraftAuInto(id, jd, SCRATCH_AU_A);
-  if (!evalResult.isLaunched) {
-    return false;
+  const def = SPACECRAFT_BY_ID.get(id);
+  if (!def || !Number.isFinite(jd) || jd < def.launchJd) return false;
+
+  // Speed estimation uses two other epochs. Keep those samples out of rendering.
+  const spec = SPACECRAFT_TRAJECTORY_SPECS[id];
+  if (spec.kind === 'kepler_phases') {
+    evaluateParkerPositionInto(selectParkerPhase(spec.phases, jd), jd, SCRATCH_AU_A);
+  } else {
+    evaluateOutwardPositionInto(spec, jd, SCRATCH_AU_A);
   }
   mapHeliocentricAuToScene(SCRATCH_AU_A, scaleMode, outScene);
   return true;

@@ -5,15 +5,17 @@ import {CreateCylinder} from '@babylonjs/core/Meshes/Builders/cylinderBuilder';
 import {CreateDisc} from '@babylonjs/core/Meshes/Builders/discBuilder';
 import {CreateIcoSphere} from '@babylonjs/core/Meshes/Builders/icoSphereBuilder';
 import {CreateLines} from '@babylonjs/core/Meshes/Builders/linesBuilder';
+import type {LinesMesh} from '@babylonjs/core/Meshes/linesMesh';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Scene} from '@babylonjs/core/scene';
 
-import {HISTORIC_SPACECRAFT} from '../data/spacecraftData';
+import {HISTORIC_SPACECRAFT, SPACECRAFT_TRAJECTORY_SPECS} from '../data/spacecraftData';
 import type {ScaleMode, SpacecraftDefinition, SpacecraftId} from '../types/astronomy';
 import {
   computeSpacecraftPositionSceneInto,
   sampleSpacecraftTrajectoryScene,
+  selectParkerPhase,
 } from '../utils/spacecraftMath';
 
 interface ProbeNodeEntry {
@@ -24,8 +26,9 @@ interface ProbeNodeEntry {
   readonly materials: StandardMaterial[];
   readonly accentColor: Color3;
   launched: boolean;
-  pastLine?: Mesh;
-  futureLine?: Mesh;
+  sampledJd: number;
+  pastLine?: LinesMesh;
+  futureLine?: LinesMesh;
 }
 
 /**
@@ -38,7 +41,7 @@ export class SpacecraftOverlayController {
   private readonly scratchPos = {x: 0, y: 0, z: 0};
   private visible = false;
   private selectedId: SpacecraftId | null = null;
-  private lastTrajectoryJd = Number.NaN;
+  private lastPositionJd = Number.NaN;
   private lastScaleMode: ScaleMode = 'exploration';
 
   constructor(scene: Scene, initialVisible = false) {
@@ -118,6 +121,7 @@ export class SpacecraftOverlayController {
         materials: [busMat, beaconMat],
         accentColor,
         launched: false,
+        sampledJd: Number.NaN,
       });
     }
   }
@@ -127,28 +131,14 @@ export class SpacecraftOverlayController {
   }
 
   public setVisible(nextVisible: boolean, julianDate: number, scaleMode: ScaleMode): void {
-    const becameVisible = nextVisible && !this.visible;
     this.visible = nextVisible;
-    if (!nextVisible) {
+    if (nextVisible) {
+      this.updateForEpoch(julianDate, scaleMode, Vector3.ZeroReadOnly, true);
+    } else {
       for (const entry of this.probes.values()) {
         entry.root.setEnabled(false);
         if (entry.pastLine) entry.pastLine.isVisible = false;
         if (entry.futureLine) entry.futureLine.isVisible = false;
-      }
-      return;
-    }
-
-    if (
-      becameVisible ||
-      Number.isNaN(this.lastTrajectoryJd) ||
-      this.lastScaleMode !== scaleMode ||
-      Math.abs(julianDate - this.lastTrajectoryJd) > 45
-    ) {
-      this.rebuildTrajectories(julianDate, scaleMode);
-    } else {
-      for (const entry of this.probes.values()) {
-        if (entry.pastLine) entry.pastLine.isVisible = entry.launched;
-        if (entry.futureLine) entry.futureLine.isVisible = entry.launched;
       }
     }
   }
@@ -163,77 +153,74 @@ export class SpacecraftOverlayController {
     for (const entry of this.probes.values()) {
       const isSelected = entry.def.id === this.selectedId;
       if (entry.pastLine) {
-        const line = entry.pastLine as Mesh & {color?: Color3; alpha?: number};
+        const line = entry.pastLine;
         line.color = entry.accentColor;
         line.alpha = isSelected ? 0.96 : this.selectedId ? 0.45 : 0.72;
       }
       if (entry.futureLine) {
-        const line = entry.futureLine as Mesh & {color?: Color3; alpha?: number};
+        const line = entry.futureLine;
         line.color = entry.accentColor;
         line.alpha = isSelected ? 0.42 : 0.22;
       }
     }
   }
 
-  public rebuildTrajectories(julianDate: number, scaleMode: ScaleMode): void {
-    this.lastTrajectoryJd = julianDate;
-    this.lastScaleMode = scaleMode;
-
-    for (const entry of this.probes.values()) {
-      if (entry.pastLine) {
-        entry.pastLine.dispose(false, true);
-        entry.pastLine = undefined;
-      }
-      if (entry.futureLine) {
-        entry.futureLine.dispose(false, true);
-        entry.futureLine = undefined;
-      }
-
-      if (!this.visible) continue;
-
-      const sampled = sampleSpacecraftTrajectoryScene(entry.def.id, julianDate, scaleMode);
-      const isLaunched = sampled.pastPoints.length >= 2;
-      entry.launched = isLaunched;
-      if (!isLaunched) continue;
-
-      const pastVecs = sampled.pastPoints.map((p) => new Vector3(p.x, p.y, p.z));
-      const pastLine = CreateLines(
-        `spacecraftPast_${entry.def.id}`,
-        {points: pastVecs, updatable: false},
-        this.scene,
-      );
-      pastLine.isPickable = false;
-      pastLine.renderingGroupId = 1;
-      pastLine.isVisible = this.visible;
-      entry.pastLine = pastLine;
-
-      if (sampled.futurePoints.length >= 2) {
-        const futureVecs = sampled.futurePoints.map((p) => new Vector3(p.x, p.y, p.z));
-        const futureLine = CreateLines(
-          `spacecraftFuture_${entry.def.id}`,
-          {points: futureVecs, updatable: false},
-          this.scene,
-        );
-        futureLine.isPickable = false;
-        futureLine.renderingGroupId = 1;
-        futureLine.isVisible = this.visible;
-        entry.futureLine = futureLine;
-      }
+  private updateLine(
+    name: string,
+    points: readonly {x: number; y: number; z: number}[],
+    line?: LinesMesh,
+  ): LinesMesh {
+    if (line && line.getTotalVertices() !== points.length) {
+      line.dispose(false, true);
+      line = undefined;
     }
-
-    this.refreshTrajectoryStyles();
+    const result = CreateLines(name, {
+      points: points.map((p) => new Vector3(p.x, p.y, p.z)),
+      updatable: true,
+      instance: line,
+    }, this.scene);
+    result.isPickable = false;
+    result.renderingGroupId = 1;
+    return result;
   }
 
-  /**
-   * Advances probe positions & distance-adaptive marker scales with zero per-frame allocations.
-   */
+  private moveEndpoint(line: LinesMesh, position: Vector3, last: boolean): void {
+    const vertices = line.getVerticesData('position');
+    if (!vertices) return;
+    position.toArray(vertices, last ? vertices.length - 3 : 0);
+    line.updateVerticesData('position', vertices, true);
+  }
+
+  private needsSamples(entry: ProbeNodeEntry, jd: number, jump: boolean): boolean {
+    const spec = SPACECRAFT_TRAJECTORY_SPECS[entry.def.id];
+    const previous = entry.sampledJd;
+    if (spec.kind === 'kepler_phases') {
+      // Parker draws one closed ellipse per phase, independent of anomaly.
+      return selectParkerPhase(spec.phases, jd) !== selectParkerPhase(spec.phases, previous);
+    }
+    if (jump || Math.abs(jd - previous) >= 30) return true;
+    // Do not skip a flyby or rewind past the penultimate sample of a short arc.
+    let start = entry.def.launchJd;
+    for (const node of spec.nodes) {
+      // When leaving an exact encounter, add a new segment before moving its endpoint.
+      if (previous === node.jd || (previous >= node.jd) !== (jd >= node.jd)) return true;
+      if (previous >= node.jd) start = node.jd;
+    }
+    return jd < previous - (previous - start) / 20;
+  }
+
+  /** Return the selected probe only when it crosses its launch date in either direction. */
   public updateForEpoch(
     julianDate: number,
     scaleMode: ScaleMode,
     cameraPosition: Vector3,
-  ): void {
-    if (!this.visible) return;
-
+    jump = false,
+  ): SpacecraftId | null {
+    if (!this.visible) return null;
+    const scaleChanged = this.lastScaleMode !== scaleMode;
+    const moved = julianDate !== this.lastPositionJd;
+    let launchTransition: SpacecraftId | null = null;
+    let restyle = false;
     for (const entry of this.probes.values()) {
       const launched = computeSpacecraftPositionSceneInto(
         entry.def.id,
@@ -241,8 +228,10 @@ export class SpacecraftOverlayController {
         scaleMode,
         this.scratchPos,
       );
-      entry.launched = launched;
+      const isSelected = entry.def.id === this.selectedId;
+      if (isSelected && launched !== entry.launched) launchTransition = entry.def.id;
       if (!launched) {
+        entry.launched = false;
         entry.root.setEnabled(false);
         if (entry.pastLine) entry.pastLine.isVisible = false;
         if (entry.futureLine) entry.futureLine.isVisible = false;
@@ -251,11 +240,24 @@ export class SpacecraftOverlayController {
 
       entry.root.setEnabled(true);
       entry.root.position.set(this.scratchPos.x, this.scratchPos.y, this.scratchPos.z);
+      if (!entry.launched || scaleChanged || (moved && this.needsSamples(entry, julianDate, jump))) {
+        const {id} = entry.def;
+        const sampled = sampleSpacecraftTrajectoryScene(id, julianDate, scaleMode);
+        entry.pastLine = this.updateLine(`spacecraftPast_${id}`, sampled.pastPoints, entry.pastLine);
+        if (sampled.futurePoints.length >= 2) {
+          entry.futureLine = this.updateLine(`spacecraftFuture_${id}`, sampled.futurePoints, entry.futureLine);
+        }
+        entry.sampledJd = julianDate;
+        restyle = true;
+      } else if (moved && entry.pastLine && entry.futureLine) {
+        this.moveEndpoint(entry.pastLine, entry.root.position, true);
+        this.moveEndpoint(entry.futureLine, entry.root.position, false);
+      }
+      entry.launched = true;
       // Point high-gain dish back toward the inner Solar System without matrix allocations
       entry.root.rotation.y = Math.atan2(this.scratchPos.x, this.scratchPos.z);
 
       const camDist = Vector3.Distance(cameraPosition, entry.root.position);
-      const isSelected = entry.def.id === this.selectedId;
       const baseScale = Math.max(0.28, Math.min(2.6, camDist * 0.022));
       const scale = isSelected ? baseScale * 1.24 : baseScale;
       entry.root.scaling.set(scale, scale, scale);
@@ -263,6 +265,10 @@ export class SpacecraftOverlayController {
       if (entry.pastLine) entry.pastLine.isVisible = true;
       if (entry.futureLine) entry.futureLine.isVisible = true;
     }
+    this.lastScaleMode = scaleMode;
+    this.lastPositionJd = julianDate;
+    if (restyle) this.refreshTrajectoryStyles();
+    return launchTransition;
   }
 
   public getProbeWorldPositionInto(id: SpacecraftId, out: Vector3): boolean {
@@ -289,7 +295,7 @@ export class SpacecraftOverlayController {
       entry.pastLine?.dispose(false, true);
       entry.futureLine?.dispose(false, true);
       for (const mesh of entry.meshes) {
-        mesh.dispose(false, true);
+        mesh.dispose(false, false);
       }
       for (const mat of entry.materials) {
         mat.dispose();
