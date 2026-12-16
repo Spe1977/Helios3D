@@ -89,6 +89,24 @@ test('Code Quality — zero TODO/FIXME markers or explicit TypeScript any types 
   }
 });
 
+test('Cloudflare Workers Builds has no competing Bun lockfile', () => {
+  for (const file of ['bun.lock', 'bun.lockb']) {
+    assert.ok(!fs.existsSync(path.join(ROOT, file)), `${file} can make Workers Builds select Bun`);
+  }
+});
+
+test('Wrangler is pinned locally for deployment', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
+    devDependencies?: {wrangler?: string};
+  };
+  const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8')) as {
+    packages: Record<string, {version?: string}>;
+  };
+  const version = pkg.devDependencies?.wrangler;
+  assert.match(version ?? '', /^\d+\.\d+\.\d+$/, 'Declare an exact Wrangler version');
+  assert.equal(lock.packages['node_modules/wrangler']?.version, version);
+});
+
 test('GitHub & Cloudflare Workers Readiness — community health files, bilingual docs, wrangler.jsonc, CI/CF workflows & valid npm lockfile', () => {
   const requiredFiles = [
     'README.md',
@@ -141,7 +159,7 @@ test('GitHub & Cloudflare Workers Readiness — community health files, bilingua
     build?: {command?: string};
     assets?: {directory?: string; not_found_handling?: string};
   };
-  assert.equal(wrangler.name, 'helios-3d');
+  assert.equal(wrangler.name, 'helios3d');
   assert.equal(wrangler.build?.command, 'npm run build');
   assert.equal(wrangler.assets?.directory, './dist');
   assert.equal(wrangler.assets?.not_found_handling, 'single-page-application');

@@ -1,6 +1,6 @@
 {
-  "$schema": "https://unpkg.com/wrangler@latest/config-schema.json",
-  "name": "helios-3d",
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "helios3d",
   "compatibility_date": "2026-12-01",
   "build": {
     "command": "npm run build"
