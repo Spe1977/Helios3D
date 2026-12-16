@@ -95,11 +95,11 @@ The clock counts elapsed time while the page is visible, including time between 
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/helios-3d.git
-cd helios-3d
+git clone https://github.com/Spe1977/Helios3D.git
+cd Helios3D
 
-# 2. Install dependencies
-npm install
+# 2. Install the versions in package-lock.json
+npm ci
 
 # 3. Start the local dev server (http://localhost:3000)
 npm run dev
@@ -135,15 +135,18 @@ To use an existing Chromium installation, skip the browser download and set `CHR
 
 ## Deploying to Cloudflare Workers
 
-Helios 3D is pre-configured for **Cloudflare Workers Static Assets** via [`wrangler.jsonc`](./wrangler.jsonc) (`assets.directory = "./dist"`, SPA fallback enabled) and [`public/_headers`](./public/_headers) (security headers + optimal PWA service worker caching). Zero environment variables or API keys are required.
+Helios 3D serves `./dist` through **Cloudflare Workers Static Assets** with SPA fallback in [`wrangler.jsonc`](./wrangler.jsonc) and caching and security headers in [`public/_headers`](./public/_headers). The connected Worker is named `helios3d`. The npm package is named `helios-3d`.
+
+Use npm and keep `package-lock.json` as the only lockfile. Run `npm ci` with development dependencies to install the pinned Wrangler CLI. To check the build without publishing, run `npm run deploy:cf -- --dry-run`.
 
 ### Option 1: Cloudflare Workers Native Git Integration (Recommended)
 1. Push this repository to GitHub.
 2. In the [Cloudflare Dashboard](https://dash.cloudflare.com/), go to **Workers & Pages → Create → Import a repository** and select your GitHub repo.
-3. Confirm the build settings:
-   - **Build command:** `npm run build`
-   - **Deploy command:** `npx wrangler deploy`
-   - **Non-production branch deploy command:** `npx wrangler versions upload`
+3. Check the [Workers Builds settings](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+   - Set **Worker name** to `helios3d` for this deployment. For a fork, match the Worker name in `wrangler.jsonc` to the new Worker.
+   - Leave **Build command** empty. Wrangler already runs `npm run build` before deployment.
+   - Keep **Deploy command** set to `npx wrangler deploy`.
+   - To upload a version for a non-production branch, use `npx wrangler versions upload`.
 4. Click **Save and Deploy** — Cloudflare automatically builds and deploys on every push using `wrangler.jsonc`.
 
 ### Option 2: Local CLI or GitHub Actions

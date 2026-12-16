@@ -95,11 +95,11 @@ L’orologio conta il tempo trascorso con la pagina visibile, compresi gli inter
 
 ```bash
 # 1. Clona il repository
-git clone https://github.com/<tuo-username>/helios-3d.git
-cd helios-3d
+git clone https://github.com/Spe1977/Helios3D.git
+cd Helios3D
 
-# 2. Installa le dipendenze
-npm install
+# 2. Installa le versioni indicate in package-lock.json
+npm ci
 
 # 3. Avvia il server di sviluppo locale (http://localhost:3000)
 npm run dev
@@ -135,15 +135,18 @@ Se hai già Chromium, salta il download del browser e imposta `CHROMIUM_PATH` co
 
 ## Pubblicazione su Cloudflare Workers
 
-Helios 3D è preconfigurata per **Cloudflare Workers Static Assets** tramite [`wrangler.jsonc`](./wrangler.jsonc) (`assets.directory = "./dist"`, gestione SPA nativa) e [`public/_headers`](./public/_headers) (header di sicurezza e caching PWA ottimale). Non è richiesta alcuna variabile d'ambiente né chiave API.
+Helios 3D pubblica `./dist` con **Cloudflare Workers Static Assets**. [`wrangler.jsonc`](./wrangler.jsonc) configura la gestione SPA e [`public/_headers`](./public/_headers) definisce gli header di sicurezza e cache. Il Worker collegato si chiama `helios3d`. Il pacchetto npm si chiama `helios-3d`.
+
+Usa npm e mantieni `package-lock.json` come unico lockfile. Esegui `npm ci` includendo le dipendenze di sviluppo per installare la versione di Wrangler fissata nel progetto. Per verificare la build senza pubblicare, esegui `npm run deploy:cf -- --dry-run`.
 
 ### Opzione 1: Integrazione Git nativa di Cloudflare Workers (Consigliata)
 1. Carica questo repository su GitHub.
 2. Nella [Dashboard di Cloudflare](https://dash.cloudflare.com/), vai su **Workers & Pages → Create → Import a repository** e seleziona il tuo repository GitHub.
-3. Verifica i comandi di build:
-   - **Build command:** `npm run build`
-   - **Deploy command:** `npx wrangler deploy`
-   - **Non-production branch deploy command:** `npx wrangler versions upload`
+3. Verifica le [impostazioni di Workers Builds](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/).
+   - Imposta **Worker name** su `helios3d` per questa pubblicazione. Se usi un fork, adegua il nome in `wrangler.jsonc` al nuovo Worker.
+   - Lascia vuoto **Build command**. Wrangler esegue già `npm run build` prima della pubblicazione.
+   - Mantieni `npx wrangler deploy` in **Deploy command**.
+   - Per caricare una versione da un ramo diverso da quello di produzione, usa `npx wrangler versions upload`.
 4. Clicca **Save and Deploy** — Cloudflare eseguirà automaticamente build e deploy a ogni push leggendo `wrangler.jsonc`.
 
 ### Opzione 2: CLI locale o GitHub Actions

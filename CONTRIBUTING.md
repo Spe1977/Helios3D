@@ -13,7 +13,7 @@ Thank you for your interest in improving **Helios 3D**! Both English and Italian
    ```
 2. **Install dependencies** using Node.js 24 LTS (`nvm use`):
    ```bash
-   npm install
+   npm ci
    ```
 3. **Follow project standards:**
    - Write all source code, identifiers, and concise inline comments in **English**.
@@ -38,7 +38,7 @@ Thank you for your interest in improving **Helios 3D**! Both English and Italian
    ```
 2. **Installa le dipendenze** con Node.js 24 LTS (`nvm use`):
    ```bash
-   npm install
+   npm ci
    ```
 3. **Rispetta gli standard del progetto:**
    - Scrivi codice, identificatori e commenti tecnici concisi in **inglese**.

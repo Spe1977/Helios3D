@@ -1,15 +1,15 @@
 # AGENT_HANDOFF.md
 
-**Last updated:** 2026-12-16T18:44:24+01:00
+**Last updated:** 2026-12-16T19:07:56+01:00
 **Last agent:** Codex
 **Status:** done
 
 ## Current task
-The user requested merging the verified Helios 3D fixes into local and GitHub `main` on 2026-12-16. This supersedes the earlier local-only instruction. The integration includes the code, regression tests, bilingual guides, changelog and debug report.
+Aligned the Worker name and the npm dependency installation for Cloudflare. The user requested all project changes, including the maintenance guide, be committed and merged into GitHub main.
 
 ## Current state
-- Both copies of `main` started at `1e24368`. The integration branch `fix/helios-simulation-pwa` contains separate commits for telemetry, scene controls, PWA startup, UI state, browser tests and documentation.
-- The target is `Spe1977/Helios3D` on GitHub. The local session transcript is excluded. No release tag, dependency changes or manual deployment requested.
+- Branch `fix/cloudflare-npm` started at `99e7982`. Commit `b09c6be` targets Worker `helios3d` while keeping the package named `helios-3d`. The Wrangler build command remains `npm run build`.
+- `package-lock.json` pins Wrangler 4.174.0, Vite 8.4.3 and Babylon.js 9.40.0. All pre-existing npm versions are unchanged. Keep development dependencies available during builds.
 - Keep the PWA offline-first, TypeScript strict, UI bilingual, and the 32 natural bodies, 17 J2000 ephemerides, 32 Atlas entries, 15 quiz missions and 4 spacecraft intact.
 
 ## File ownership
@@ -22,6 +22,10 @@ The user requested merging the verified Helios 3D fixes into local and GitHub `m
 - src/components/PWAInstallButton.tsx: Codex — guide dismissal and focus
 - src/App.tsx: Codex — body selection, keyboard shortcuts and comparison
 - AGENT_HANDOFF.md: Codex — debugging handoff and user-approved reassignment
+- update.md: Codex — dependency update and regression checklist
+- wrangler.jsonc: Codex — connected Worker name and local configuration schema
+- .gitignore: Codex — local Wrangler state
+- package.json: Codex — Wrangler development dependency and deploy command
 - DEBUG_REPORT.it.md: Codex — debugging evidence and retest results
 - index.html: Codex — local startup assets
 - src/main.tsx: Codex — local fonts and module preload
@@ -38,8 +42,9 @@ The user requested merging the verified Helios 3D fixes into local and GitHub `m
 - README.md: Codex — verified controls and test instructions
 - README.it.md: Codex — verified controls and test instructions
 - CHANGELOG.md: Codex — unreleased debugging fixes
+- CONTRIBUTING.md: Codex — npm installation instructions for contributors
 - .cli-collaboration.json: Antigravity — project-local Italian language config
-- package-lock.json: Antigravity — Cycle 1 dependency lockfile (untouched in Cycle 2A & 2B)
+- package-lock.json: Codex — lock Wrangler and its dependencies for npm
 - tasks/*: Antigravity — Cycle 1, Cycle 2A & Cycle 2B checklists
 - src/types/*: Antigravity — celestial body, overlay, and spacecraft TypeScript interfaces
 - src/data/*: Antigravity — J2000 ephemeris tables, spacecraft definitions, i18n, dataset, Atlas, and quiz
@@ -50,7 +55,7 @@ The user requested merging the verified Helios 3D fixes into local and GitHub `m
 - src/utils/cameraMath.ts: Antigravity — existing src/utils files outside the current fixes
 - src/utils/ephemerisMath.test.ts: Antigravity — existing src/utils files outside the current fixes
 - src/utils/ephemerisMath.ts: Antigravity — existing src/utils files outside the current fixes
-- src/utils/pwaAndAppIntegrity.test.ts: Antigravity — existing src/utils files outside the current fixes
+- src/utils/pwaAndAppIntegrity.test.ts: Codex — Cloudflare Worker and npm deployment checks
 - src/utils/quizEngine.test.ts: Antigravity — existing src/utils files outside the current fixes
 - src/utils/quizEngine.ts: Antigravity — existing src/utils files outside the current fixes
 - src/utils/shaderMath.test.ts: Antigravity — existing src/utils files outside the current fixes
@@ -75,34 +80,37 @@ No user-reserved files currently declared.
 No frozen files currently declared.
 
 ## Files changed this shift
-- AGENT_HANDOFF.md: recorded the authorized merge and kept local paths and the transcript out of the documentation.
-- The commits include the existing fixes and tests listed under File ownership for Codex. The application behavior has not changed since the final debug run.
+- wrangler.jsonc, .gitignore: set the connected Worker name, use the installed Wrangler schema and ignore local state.
+- package.json, package-lock.json, bun.lock: pinned Wrangler as a development tool, used its local executable in deploy:cf and removed the competing Bun lockfile.
+- src/utils/pwaAndAppIntegrity.test.ts: covered the Worker name, exact Wrangler version and absence of Bun lockfiles.
+- README.md, README.it.md, CONTRIBUTING.md, CHANGELOG.md: documented npm ci, a single build step and a deployment dry run.
+- update.md, AGENT_HANDOFF.md: included the future dependency guide with a Cloudflare check and recorded verification.
 
 ## Tests
-- Red: none during integration. Reproductions and before/after results are in DEBUG_REPORT.it.md.
-- Green: `npm run check` repeated before integration, covering TypeScript, 87 Node tests and a production PWA build with 14 precached assets. `git diff --check` passed. The same application changes passed 14 Chromium tests in the debug run.
-- Run `node --test tests/browser.test.cjs` after building, with Playwright available to Node. See README.it.md for setup and CHROMIUM_PATH.
+- Red: the integrity tests caught bun.lock, a missing local Wrangler dependency and the mismatched Worker name. A dry run of the previous config reproduced "Failed to match Worker name" with WRANGLER_CI_OVERRIDE_NAME=helios3d.
+- Green: clean npm ci, strict TypeScript with extra unused checks, 89 Node tests and identical production builds on Node 24.24.0/npm 10.9.2 and Node 26.14.0/npm 11.21.3. All 14 Chromium tests passed. Offline npx and npm run deploy:cf dry runs used Wrangler 4.174.0 without a name mismatch or CLI download. Checked the five Bash blocks and six local links in update.md.
 
 ## Open concerns
-- Physical multitouch, iOS Safari installation and hardware WebGL remain unverified. SwiftShader emitted ReadPixels performance warnings. The marker checks compare two internal calculations.
-- Full `npm audit` reported four moderate findings in the Workbox build dependency chain. Its proposed downgrade of vite-plugin-pwa from 2.0.0 to 1.1.0 was left unapplied. No dependency or lockfile changes were made.
+- npm audit still reports four moderate findings in the Workbox build chain and zero production findings. npm ci reports deprecations for glob and node-domexception. npm 11 also flags install scripts for esbuild and workerd.
+- Local deployment tests used --dry-run. Check the connected Workers Builds run for the specific GitHub main commit before claiming production deployment.
+- Physical multitouch, iOS Safari installation and hardware WebGL remain unverified.
 
 ## Next agent starts from
-Codex can verify synchronization with `git fetch origin main` and `git rev-list --left-right --count main...origin/main`. For device validation, start at DEBUG_REPORT.it.md:87 and repeat the two-finger and guide checks from tests/browser.test.cjs:156 and :243 in Safari on a physical iOS device. The native gesture handlers start at src/components/SolarSystemViewport.tsx:253.
-Do not touch: local chat.md, files assigned to Antigravity or unrelated user work.
+Codex should compare wrangler.jsonc:3 with the connected Worker and check the latest Workers Builds log for npm and the local Wrangler version. For future PWA dependency work start at update.md:5 and check current package ranges and CI.
+Do not touch: unrelated user files or files assigned to other agents without a scoped reassignment.
 
-## Previous shift (Codex, 2026-12-16T18:39:36+01:00)
-- Completed the five issue groups in DEBUG_REPORT.it.md. The user had authorized reassignment of the relevant files from Antigravity to Codex on 2026-12-15.
-- Fixed camera behavior across the selected spacecraft’s launch and rewind in both scene controllers. Preserved New Horizons’ exact last flyby point during playback. Added coverage in src/utils/spacecraftOverlay.test.ts.
-- Fixed the iOS guide being dismissed out of order over a dock popover in SimulationDock.tsx and PWAInstallButton.tsx. Expanded tests/browser.test.cjs with reverse timing, a Chromium touch sequence via CDP, camera framing and modal keyboard handling.
-- Updated both README files, CHANGELOG.md and DEBUG_REPORT.it.md. TypeScript with unused-symbol checks, 87 Node tests and 14 Chromium checks passed. The clock advanced 61 days in 5.08 s and rewound 61 in 5.07 s at ±12 days/s. All 1,688 active marker samples agreed with projected telemetry and `npm audit --omit=dev` reported zero findings.
+## Previous shift (Codex, 2026-12-16T18:53:03+01:00)
+- Renamed the local chat.md and prepared update.md as an Italian guide to compatibility, regression testing and rollback. Only the guide belongs in the repository.
 
-## Previous shift (Codex, 2026-12-15)
-- At 13:52:46+01:00, removed remote fonts from index.html and src/main.tsx, handled scene preload failure and corrected responsive layout in src/index.css. The initial 3/3 browser checks and 71 unit tests passed. The original issue list and approval to reassign relevant files were recorded in DEBUG_REPORT.it.md and this handoff.
-- Later work documented in chat.md was interrupted before the handoff was updated. It added src/utils/simulationClock.ts, simulationClock.test.ts, cameraInput.test.ts and spacecraftOverlay.test.ts. It changed src/utils/spacecraftMath.ts and its tests, both scene controllers, src/App.tsx, the body inspector, viewport, installation guide, dock, top bar, styles, Vite configuration and tests/browser.test.cjs.
-- On resumption the pending changes passed 85 tests and 12 Chromium checks. The current shift retained that work and verified the additional fixes above.
+## Previous shift (Codex, 2026-12-16T18:44:24+01:00)
+- Merged six commits from `fix/helios-simulation-pwa` into local and GitHub `main` as `99e7982`. Kept the transcript out of Git. The local temporary branch was removed.
+- A clean archive passed installation from the lockfile, TypeScript, 87 Node tests, the production build and 14 Chromium tests. GitHub Actions run 49863412703 passed on Node 24 and 26.
 
 ## History
+- 2026-12-16T19:07:56+01:00 - Codex: Corrected Worker naming, pinned Wrangler, consolidated npm installation and verified deployment dry runs before merge (done)
+- 2026-12-16T19:01:17+01:00 - Codex: User requested the Cloudflare corrections. Scoped reassignment of package-lock.json and src/utils/pwaAndAppIntegrity.test.ts from Antigravity to Codex for deployment configuration and regression coverage (done)
+- 2026-12-16T18:53:03+01:00 - Codex: Renamed local chat.md to update.md and documented future compatibility checks, debugging and rollback without changing dependencies (done)
+- 2026-12-16T18:45:31+01:00 - Codex: Merged fix/helios-simulation-pwa into main as 99e7982, subsequently pushed and verified GitHub Actions on Node 24 and 26 (done)
 - 2026-12-16T18:44:24+01:00 - Codex: Grouped verified code, tests and documentation for the user-requested merge to local and GitHub main (done)
 - 2026-12-16T18:39:36+01:00 - Codex: Completed pending debug work, recorded the authorized reassignment of the viewport, inspector, top bar, Vite config and release docs from Antigravity to Codex, verified 87 Node tests and 14 Chromium tests (done)
 - 2026-12-15T13:52:46+01:00 - Codex: Fixed PWA startup and responsive UI, added browser tests, and recorded user approval for the remaining debugging files to move from Antigravity to Codex in the next chat (in-progress)

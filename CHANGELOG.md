@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Strict TypeScript & Modular Engine Split:** Enabled `"strict": true` in `tsconfig.json` and decomposed 3D scene dynamics, orbit/astro overlays, GLSL shaders, and spacecraft overlays into dedicated modules.
 
 ### Fixed
+- Cloudflare deployments now target the connected `helios3d` Worker. The npm lockfile pins Wrangler and the build dependencies for local development, CI and Workers Builds.
 - The clock now accounts for skipped frames in both directions, excludes time spent in hidden tabs and displays fractional speeds in both languages.
 - Spacecraft markers match the telemetry timestamp. Paths follow launch, rewind, flybys and Parker orbit changes. The camera follows the selected probe from launch and returns to the overview before launch.
 - Two-finger zoom uses a single input handler. Releasing a pinch no longer selects a body. Keyboard shortcuts respect focused controls, inspector tabs and the iOS installation dialog.
