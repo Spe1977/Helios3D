@@ -13,10 +13,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Controlled Catalog Expansion (27 → 32 Natural Bodies):** Added *Makemake*, *4 Vesta*, *Comet 67P/Churyumov–Gerasimenko* (centered bilobed nucleus), *Iapetus* (Cassini Regio dichotomy), and *Titania* with full 32/32 bilingual Study Atlas coverage and 15 3D Quiz missions.
 - **Adaptive GLSL Shaders & 3D Polish:** Animated solar photosphere convection + quadratic limb darkening (`high`/`lite` profiles), analytical Saturn ring↔planet shadows (including Cassini Division & Encke gap optical transmission), Earth procedural night-side city lights beyond the solar terminator, distance-adaptive apsis/node billboard badges, and view-angle lateral edge feathering on comet tails.
 - **Offline Historic Spacecraft Layer:** Added *Voyager 1*, *Voyager 2*, *New Horizons*, and *Parker Solar Probe* with 3D trajectories, pre-launch date gating, live Sun/Earth telemetry, and clickable historical flyby milestones (`2015-07-14` Pluto, `2019-01-01` Arrokoth, heliopause crossings, and `< 0.05 AU` / `> 190 km/s` Parker Solar Probe perihelion).
-- **Live Telemetry & Optional 3D Astronomical Overlays:** Instantaneous Sun/Earth distances, Earth light travel time, *vis-viva* orbital speed, true anomaly, axial north poles, apsides/nodes (`q`, `Q`, `☊`, `☋`), and J2000 polar ecliptic grid (`♈ 0°`), plus 71 automated unit and repository integrity tests.
+- **Live Telemetry & Optional 3D Astronomical Overlays:** Instantaneous Sun/Earth distances, Earth light travel time, *vis-viva* orbital speed, true anomaly, axial north poles, apsides/nodes (`q`, `Q`, `☊`, `☋`), and J2000 polar ecliptic grid (`♈ 0°`).
+- Automated clock, camera and trajectory regressions, plus optional Playwright tests for the production PWA.
 
 ### Changed
-- **Strict TypeScript & Modular Engine Split:** Enabled `"strict": true` in `tsconfig.json` and decomposed 3D scene dynamics, orbit/astro overlays, GLSL shaders, and spacecraft overlays into dedicated modules with zero per-frame render-loop allocations.
+- **Strict TypeScript & Modular Engine Split:** Enabled `"strict": true` in `tsconfig.json` and decomposed 3D scene dynamics, orbit/astro overlays, GLSL shaders, and spacecraft overlays into dedicated modules.
+
+### Fixed
+- The clock now accounts for skipped frames in both directions, excludes time spent in hidden tabs and displays fractional speeds in both languages.
+- Spacecraft markers match the telemetry timestamp. Paths follow launch, rewind, flybys and Parker orbit changes. The camera follows the selected probe from launch and returns to the overview before launch.
+- Two-finger zoom uses a single input handler. Releasing a pinch no longer selects a body. Keyboard shortcuts respect focused controls, inspector tabs and the iOS installation dialog.
+- Selecting a body clears the spacecraft panel, selecting a moon restores its layer, and comparison always shows two distinct bodies. Invalid stored quiz scores reset to zero.
+- The PWA uses local fonts and caches each icon once. A failed 3D module download leaves the catalog usable. Cinema mode, the quiz, inspectors and time controls fit smaller screens.
 
 ## [1.0.0] - 2026-12-09
 
