@@ -13,6 +13,7 @@ import {
   type ZoomSignal,
 } from './components/SolarSystemViewport';
 import {TopBar, type WorkspaceMode} from './components/TopBar';
+import {QUIZ_QUESTIONS} from './data/quizData';
 import {DICTIONARY} from './data/i18n';
 import {BODY_BY_ID, SOLAR_SYSTEM_BODIES} from './data/solarSystemData';
 import {SPACECRAFT_BY_ID} from './data/spacecraftData';
@@ -54,8 +55,8 @@ function isBoolean(value: unknown): value is boolean {
   return typeof value === 'boolean';
 }
 
-function isNonNegativeInt(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+function isQuizScore(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= QUIZ_QUESTIONS.length;
 }
 
 function HeliosApp() {
@@ -109,7 +110,7 @@ function HeliosApp() {
 
   // 3D Quiz Engine state
   const [quiz, setQuiz] = useState<QuizState>(() =>
-    createInitialQuizState(loadStoredValue<number>(STORAGE_QUIZ_BEST, 0, isNonNegativeInt)),
+    createInitialQuizState(loadStoredValue<number>(STORAGE_QUIZ_BEST, 0, isQuizScore)),
   );
 
   const dict = DICTIONARY[language];
@@ -173,6 +174,14 @@ function HeliosApp() {
     (bodyId: string) => {
       setSelectedSpacecraftId(null);
       setSelectedBodyId(bodyId);
+      setCompareTargetId((target) => {
+        if (target !== bodyId) return target;
+        if (selectedBodyId && selectedBodyId !== bodyId) return selectedBodyId;
+        return bodyId === 'jupiter' ? 'earth' : 'jupiter';
+      });
+      if (BODY_BY_ID.get(bodyId)?.category === 'moon') {
+        setOverlays((prev) => prev.showMoons ? prev : {...prev, showMoons: true});
+      }
       if (workspaceMode === 'quiz') {
         setQuiz((prev) => evaluateQuizPick(prev, bodyId));
       }
@@ -181,7 +190,7 @@ function HeliosApp() {
         setIsCatalogOpen(false);
       }
     },
-    [workspaceMode],
+    [workspaceMode, selectedBodyId],
   );
 
   const handleSelectSpacecraft = useCallback(
@@ -189,14 +198,13 @@ function HeliosApp() {
       setSelectedBodyId(null);
       setSelectedSpacecraftId(spacecraftId);
       setOverlays((prev) => (prev.showSpacecraft ? prev : {...prev, showSpacecraft: true}));
-      if (workspaceMode === 'quiz') {
-        setWorkspaceMode('explore');
-      }
+      setWorkspaceMode('explore');
+      setInspectorTab('overview');
       if (typeof window !== 'undefined' && window.innerWidth < 768) {
         setIsCatalogOpen(false);
       }
     },
-    [workspaceMode],
+    [],
   );
 
   const handleStepBody = useCallback(
@@ -204,10 +212,10 @@ function HeliosApp() {
       const ordered = filteredBodies.length > 0 ? filteredBodies.map((b) => b.id) : ALL_BODY_IDS;
       const nextId = stepCatalogBodyId(ordered, selectedBodyId, direction);
       if (nextId) {
-        setSelectedBodyId(nextId);
+        handleSelectBody(nextId);
       }
     },
-    [filteredBodies, selectedBodyId],
+    [filteredBodies, selectedBodyId, handleSelectBody],
   );
 
   const handleRecenterBody = useCallback(() => {
@@ -228,6 +236,7 @@ function HeliosApp() {
           setCompareTargetId(selectedBodyId === 'jupiter' ? 'earth' : 'jupiter');
         }
       } else if (mode === 'quiz') {
+        setInspectorTab('overview');
         setQuiz((prev) => createInitialQuizState(prev.bestScore));
         setSelectedBodyId(null);
         setSelectedSpacecraftId(null);
@@ -240,6 +249,8 @@ function HeliosApp() {
   );
 
   const handleResetSystem = useCallback(() => {
+    setWorkspaceMode((mode) => mode === 'compare' ? 'explore' : mode);
+    setInspectorTab('overview');
     setSelectedBodyId(null);
     setSelectedSpacecraftId(null);
     setResetSignal((n) => n + 1);
@@ -254,14 +265,12 @@ function HeliosApp() {
   }, []);
 
   const handleToggleOverlay = useCallback((key: keyof VisualOverlaySettings) => {
-    setOverlays((prev) => {
-      const nextVal = !prev[key];
-      if (key === 'showSpacecraft' && !nextVal) {
-        setSelectedSpacecraftId(null);
-      }
-      return {...prev, [key]: nextVal};
-    });
-  }, []);
+    if ((key === 'showSpacecraft' && selectedSpacecraftId) ||
+        (key === 'showMoons' && selectedBody?.category === 'moon')) {
+      handleResetSystem();
+    }
+    setOverlays((prev) => ({...prev, [key]: !prev[key]}));
+  }, [selectedSpacecraftId, selectedBody, handleResetSystem]);
 
   const handleJumpToEpoch = useCallback((targetElapsedDays: number) => {
     setElapsedDays(targetElapsedDays);
@@ -279,14 +288,28 @@ function HeliosApp() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) {
+      if (e.defaultPrevented || target?.isContentEditable ||
+          target?.closest('dialog[open], input, select, textarea')) {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) {
         return;
       }
 
+      const tabList = target?.closest('[role="tablist"]');
+      if (tabList && target && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
+        const tabs = Array.from(tabList.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+        const current = tabs.findIndex((tab) => tab === target);
+        const step = e.key === 'ArrowRight' ? 1 : -1;
+        const index = e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1
+          : (current + step + tabs.length) % tabs.length;
+        e.preventDefault();
+        tabs[index]?.focus();
+        tabs[index]?.click();
+        return;
+      }
       if (e.code === 'Space') {
+        if (target?.closest('button, a, [role="button"]') || e.repeat) return;
         e.preventDefault();
         setIsPlaying((prev) => !prev);
       } else if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
@@ -322,14 +345,12 @@ function HeliosApp() {
       } else if (e.code === 'Escape') {
         if (isZenMode) {
           setIsZenMode(false);
+        } else if (window.innerWidth < 768 && isCatalogOpen) {
+          setIsCatalogOpen(false);
         } else if (workspaceMode === 'quiz') {
           setWorkspaceMode('explore');
         } else if (selectedBodyId || selectedSpacecraftId) {
-          setSelectedBodyId(null);
-          setSelectedSpacecraftId(null);
-          setResetSignal((n) => n + 1);
-        } else if (typeof window !== 'undefined' && window.innerWidth < 768 && isCatalogOpen) {
-          setIsCatalogOpen(false);
+          handleResetSystem();
         }
       }
     };
@@ -434,7 +455,7 @@ function HeliosApp() {
               setSelectedBodyId(null);
               setResetSignal((n) => n + 1);
             }}
-            onExit={() => setWorkspaceMode('explore')}
+            onExit={() => handleSelectWorkspaceMode('explore')}
           />
         )}
 
@@ -450,17 +471,17 @@ function HeliosApp() {
             language={language}
             dict={dict}
             isLimMode={isLimMode}
-            onChangeTab={setInspectorTab}
+            onChangeTab={(tab) => {
+              setInspectorTab(tab);
+              setWorkspaceMode(tab === 'compare' ? 'compare' : 'explore');
+            }}
             onSelectBody={handleSelectBody}
             onStepBody={handleStepBody}
             onRecenterBody={handleRecenterBody}
             onChangeCompareTarget={setCompareTargetId}
             onChangeWeight={setEarthWeightKg}
             onChangeAge={setEarthAgeYears}
-            onClose={() => {
-              setSelectedBodyId(null);
-              setResetSignal((n) => n + 1);
-            }}
+            onClose={handleResetSystem}
           />
         )}
 

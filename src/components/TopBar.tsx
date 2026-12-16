@@ -65,7 +65,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       {/* Zone 2: Clean single-line navigation links */}
       <nav
-        aria-label="Primary navigation"
+        aria-label={language === 'it' ? 'Navigazione principale' : 'Primary navigation'}
         className="flex items-center gap-2 min-[390px]:gap-3 sm:gap-7 min-w-0"
       >
         <button
@@ -149,7 +149,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button
           type="button"
           onClick={onToggleLanguage}
-          aria-label={language === 'it' ? 'Switch to English' : 'Passa a Italiano'}
+          aria-label={language === 'it' ? 'IT EN — Switch to English' : 'IT EN — Passa a Italiano'}
           className="flex min-h-9 items-center rounded-lg border border-slate-700/60 bg-[#0D1424] p-0.5 font-mono text-[11px] font-semibold tracking-wide text-slate-400 hover:border-sky-400/50 observatory-transition whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-sky-400"
         >
           <span
@@ -158,7 +158,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             }`}
           >
             IT
-          </span>
+          </span>{' '}
           <span
             className={`rounded-md px-1.5 py-1 transition-colors ${
               language === 'en' ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400'

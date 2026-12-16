@@ -767,7 +767,7 @@ export const BodyInspectorPanel: React.FC<BodyInspectorPanelProps> = ({
                 onChange={(e) => onChangeCompareTarget(e.target.value)}
                 className="mt-1.5 w-full rounded-lg border border-slate-700 bg-[#131B2E] px-3 py-2 text-sm text-slate-100 focus:border-sky-400 focus:outline-none"
               >
-                {SOLAR_SYSTEM_BODIES.map((candidate) => (
+                {SOLAR_SYSTEM_BODIES.filter((candidate) => candidate.id !== body.id).map((candidate) => (
                   <option key={candidate.id} value={candidate.id}>
                     {candidate.name[language]} ({dict.categoryLabels[candidate.category]})
                   </option>

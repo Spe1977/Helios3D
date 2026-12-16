@@ -58,6 +58,34 @@ interface SimulationDockProps {
 
 const SPEED_PRESETS = [1, 12, 30, 90] as const;
 
+function usePopoverDismissal(
+  open: boolean,
+  setOpen: (open: boolean) => void,
+  container: React.RefObject<HTMLDivElement | null>,
+  trigger: React.RefObject<HTMLButtonElement | null>,
+) {
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (event: PointerEvent) => {
+      if (container.current && !container.current.contains(event.target as Node)) setOpen(false);
+    };
+    // Let a modal consume Escape first, then the dock, then the app's window shortcuts.
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      trigger.current?.focus();
+    };
+    window.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open, setOpen, container, trigger]);
+}
+
 export const SimulationDock: React.FC<SimulationDockProps> = ({
   isPlaying,
   timeScaleDaysPerSec,
@@ -96,6 +124,8 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
   const astroTriggerRef = useRef<HTMLButtonElement | null>(null);
   const dateInputRef = useRef<HTMLInputElement | null>(null);
   const formattedDate = formatSimulationDate(elapsedDays, language);
+  const speed = timeScaleDaysPerSec.toLocaleString(language);
+  const speedLabel = `${timeDirection === -1 ? '−' : '+'}${speed} ${dict.daysPerSec}`;
   const liveUtcIsoDate = elapsedDaysToUtcIsoDate(elapsedDays);
 
   const astroOverlaySpecs: ReadonlyArray<{
@@ -204,57 +234,10 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
     }
   }, [isZenMode]);
 
-  // Close mobile/tablet controls popover on outside click or Escape
-  useEffect(() => {
-    if (!mobileLayersOpen) return;
+  usePopoverDismissal(mobileLayersOpen, setMobileLayersOpen, popoverRef, mobileLayersTriggerRef);
+  usePopoverDismissal(astroMenuOpen, setAstroMenuOpen, astroPopoverRef, astroTriggerRef);
+  usePopoverDismissal(epochPickerOpen, setEpochPickerOpen, epochPopoverRef, epochTriggerRef);
 
-    const handleOutside = (e: PointerEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setMobileLayersOpen(false);
-      }
-    };
-    const handleKeyCapture = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setMobileLayersOpen(false);
-        mobileLayersTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('pointerdown', handleOutside);
-    window.addEventListener('keydown', handleKeyCapture, true);
-    return () => {
-      window.removeEventListener('pointerdown', handleOutside);
-      window.removeEventListener('keydown', handleKeyCapture, true);
-    };
-  }, [mobileLayersOpen]);
-
-  // Close desktop astronomical overlays popover on outside click or Escape
-  useEffect(() => {
-    if (!astroMenuOpen) return;
-
-    const handleOutside = (e: PointerEvent) => {
-      if (astroPopoverRef.current && !astroPopoverRef.current.contains(e.target as Node)) {
-        setAstroMenuOpen(false);
-      }
-    };
-    const handleKeyCapture = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setAstroMenuOpen(false);
-        astroTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('pointerdown', handleOutside);
-    window.addEventListener('keydown', handleKeyCapture, true);
-    return () => {
-      window.removeEventListener('pointerdown', handleOutside);
-      window.removeEventListener('keydown', handleKeyCapture, true);
-    };
-  }, [astroMenuOpen]);
-
-  // Manage epoch picker focus, outside click, and Escape key handling
   useEffect(() => {
     if (!epochPickerOpen) return;
 
@@ -263,27 +246,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
       dateInputRef.current?.focus();
     }, 0);
 
-    const handleOutside = (e: PointerEvent) => {
-      if (epochPopoverRef.current && !epochPopoverRef.current.contains(e.target as Node)) {
-        setEpochPickerOpen(false);
-      }
-    };
-    const handleKeyCapture = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        setEpochPickerOpen(false);
-        epochTriggerRef.current?.focus();
-      }
-    };
-
-    window.addEventListener('pointerdown', handleOutside);
-    window.addEventListener('keydown', handleKeyCapture, true);
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener('pointerdown', handleOutside);
-      window.removeEventListener('keydown', handleKeyCapture, true);
-    };
+    return () => window.clearTimeout(focusTimer);
   }, [epochPickerOpen]);
 
   const handleDateChange = (nextValue: string) => {
@@ -374,7 +337,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
             aria-expanded={epochPickerOpen}
             aria-haspopup="dialog"
             aria-controls="epoch-picker-popover"
-            aria-label={`${dict.epochPickerLabel}: ${formattedDate}`}
+            aria-label={`${formattedDate} ${speedLabel} — ${dict.epochPickerLabel}`}
             title={dict.epochPickerLabel}
             data-testid="epoch-picker-trigger"
             className={`flex min-h-10 sm:min-h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2 py-1 text-left observatory-transition focus-visible:outline-2 focus-visible:outline-sky-400 ${
@@ -392,8 +355,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
                 {formattedDate}
               </span>
               <span className="font-mono text-[10px] tabular-nums text-slate-400 whitespace-nowrap">
-                {timeDirection === -1 ? '−' : '+'}
-                {timeScaleDaysPerSec.toFixed(timeScaleDaysPerSec < 1 ? 1 : 0)} {dict.daysPerSec}
+                {speedLabel}
               </span>
             </span>
           </button>
@@ -551,7 +513,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
           onChange={(e) => onChangeSpeed(Number(e.target.value))}
           onDoubleClick={() => onChangeSpeed(12)}
           aria-label={dict.speedLabel}
-          title={`${dict.speedLabel}: ${timeScaleDaysPerSec} ${dict.daysPerSec}`}
+          title={`${dict.speedLabel} ${speedLabel}`}
           className="helios-slider w-full"
         />
       </div>
@@ -562,7 +524,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
       <div
         className="hidden sm:flex items-center rounded-lg border border-slate-700/60 bg-[#070B14] p-0.5 shrink-0"
         role="group"
-        aria-label="Scale mode"
+        aria-label={language === 'it' ? 'Scala' : 'Scale mode'}
       >
         <button
           type="button"
@@ -785,8 +747,7 @@ export const SimulationDock: React.FC<SimulationDockProps> = ({
                   <span className="font-medium">{dict.speedLabel}</span>
                   <div className="flex items-center gap-2">
                     <span className="font-mono tabular-nums text-sky-300">
-                      {timeDirection === -1 ? '−' : '+'}
-                      {timeScaleDaysPerSec.toFixed(timeScaleDaysPerSec < 1 ? 1 : 0)} {dict.daysPerSec}
+                      {speedLabel}
                     </span>
                     <button
                       type="button"

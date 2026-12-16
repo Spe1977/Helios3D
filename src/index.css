@@ -84,6 +84,81 @@ select {
   font-size: 112%;
 }
 
+/* Keep fixed dialogs relative to the viewport, including the iOS installation guide. */
+[data-zen="false"] > header {
+  translate: none;
+}
+
+[data-zen="true"] > header {
+  display: none;
+}
+
+/* Leave room for both the header and the time controls in short landscape windows. */
+main [role="dialog"] {
+  max-height: calc(100dvh - 8.75rem - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+header [aria-modal="true"] {
+  overflow-y: auto;
+  align-items: safe center;
+}
+
+/* Reserve space for the install action and longer classroom labels. */
+@media (width < 23rem) {
+  header > button > span {
+    @apply sr-only;
+  }
+
+  header > button > svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+@media (40rem <= width < 46rem) {
+  header {
+    padding-inline: 0.75rem;
+    gap: 0.5rem;
+  }
+
+  header nav {
+    gap: 0.5rem;
+  }
+}
+
+/* Compact the time controls at the narrow end of each layout breakpoint. */
+@media (width < 24rem), (40rem <= width < 43rem), (64rem <= width < 72rem) {
+  main > [role="region"] {
+    padding-inline: 0.25rem;
+    gap: 0.25rem;
+  }
+
+  main > [role="region"] > [role="group"] {
+    gap: 0.125rem;
+  }
+
+  main > [role="region"] > [role="group"] > button,
+  [aria-controls="astro-overlays-popover"] {
+    padding-inline: 0.25rem;
+  }
+}
+
+@media (width < 24rem) {
+  [aria-controls="epoch-picker-popover"] {
+    padding-inline: 0.25rem;
+  }
+
+  [aria-controls="epoch-picker-popover"] > svg {
+    display: none;
+  }
+
+  main > [role="region"] button:not([aria-controls], [role="dialog"] *) {
+    width: 2rem;
+  }
+}
+
 /* Custom subtle scrollbars for inspector & lists */
 .observatory-scroll {
   scrollbar-width: thin;
@@ -180,5 +255,41 @@ input[type="range"].helios-slider::-moz-range-thumb:hover {
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+}
+
+/* Keep the catalog controls reachable alongside the quiz on tablets and small laptops. */
+@media (48rem <= width < 80rem) {
+  [data-testid="catalog-sidebar"] ~ [data-testid="quiz-banner"] {
+    left: auto;
+    right: 0.875rem;
+    translate: none;
+    width: calc(100% - 21rem);
+  }
+
+  .lim-mode [data-testid="catalog-sidebar"] ~ [data-testid="quiz-banner"] {
+    width: calc(100% - 23rem);
+  }
+}
+
+@media (48rem <= width < 52rem) {
+  .lim-mode [data-testid$="inspector-panel"] {
+    width: calc(100% - 23rem);
+  }
+}
+
+@media (width < 40rem) and (height < 42rem) {
+  [data-testid$="inspector-panel"][data-minimized="false"] {
+    max-height: calc(100dvh - 9.5rem - env(safe-area-inset-bottom));
+  }
+}
+
+@media (height < 28rem) {
+  [data-testid$="inspector-panel"] > div:first-of-type p {
+    display: none;
+  }
+
+  [data-testid$="inspector-panel"] > div:first-of-type {
+    padding-block: 0.375rem;
   }
 }
