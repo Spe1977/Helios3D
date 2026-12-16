@@ -4,6 +4,7 @@ node_modules/
 # Build & PWA dev artifacts
 dist/
 dev-dist/
+.wrangler/
 build/
 coverage/
 *.tsbuildinfo
